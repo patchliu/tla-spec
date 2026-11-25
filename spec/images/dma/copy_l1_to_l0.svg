@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title desc">
+  <title id="title">copy_l1_to_l0 · Ascend950 的搬运路径与 L0 布局</title>
+  <desc id="desc">L1 中按 NZ 存放的左矩阵 A 和右矩阵 B 经 MTE1 分别搬入 L0A 和 L0B。A 保持 NZ，块间按列、块内按行。B 转为 ZN，块间按行、块内按列。Cube 读取 A 的行和 B 的列做乘加，结果以 NZ 布局写入 L0C。</desc>
+  <style>
+    text { font-family: Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #263747; font-size: 24px; }
+    .heading { font-weight: bold; }
+    .note { font-size: 20px; }
+    .offset { font-size: 19px; font-variant-numeric: tabular-nums; text-anchor: middle; }
+    .frame { fill: #FFFFFF; stroke: #71818D; stroke-width: 2; }
+    .node { stroke: #263747; stroke-width: 1.8; }
+    .outline, .boundary { stroke: #263747; stroke-width: 2.2; }
+    .boundary { fill: none; }
+    .grid { fill: none; stroke: #71818D; stroke-width: 1; }
+    .flow, .arrow { fill: none; stroke: #582877; stroke-width: 2.8; stroke-linejoin: round; }
+    .arrow { marker-end: url(#head); }
+    .trace { fill: none; stroke: #582877; stroke-width: 2.4; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 8" refX="10" refY="4" markerWidth="10" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0L10 4L0 8Z" fill="#582877"/>
+    </marker>
+    <marker id="tip" viewBox="0 0 7 6" refX="7" refY="3" markerWidth="7" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0L7 3L0 6Z" fill="#582877"/>
+    </marker>
+    <g id="matrix-grid">
+      <rect class="outline" width="224" height="224"/>
+      <path class="grid" d="M56 0V224M168 0V224M0 56H224M0 168H224"/>
+      <path class="boundary" d="M112 0V224M0 112H224"/>
+    </g>
+  </defs>
+  <rect width="1120" height="680" fill="#FFFFFF"/>
+  <rect class="frame" x="25" y="22" width="1070" height="642"/>
+  <text x="49" y="62" class="heading">Ascend950 · AIC</text>
+
+  <rect class="node" x="440" y="43" width="240" height="55" fill="#D5E8F6"/>
+  <text x="560" y="79" text-anchor="middle">L1 · A、B 均为 NZ</text>
+  <path class="flow" d="M560 98V124"/>
+  <path class="arrow" d="M560 124H305V157"/>
+  <path class="arrow" d="M560 124H815V157"/>
+  <text x="359" y="111" text-anchor="middle" class="note">MTE1 · NZ → NZ</text>
+  <text x="761" y="111" text-anchor="middle" class="note">MTE1 · NZ → ZN</text>
+
+  <g id="l0a">
+    <rect class="node" x="164" y="157" width="282" height="298" fill="#EDF5FB"/>
+    <text x="305" y="185" text-anchor="middle" class="heading">L0A · A · NZ</text>
+    <text x="305" y="209" text-anchor="middle" class="note">块间 N · 块内 Z</text>
+    <g transform="translate(193 219)">
+      <use href="#matrix-grid" fill="#D5E8F6"/>
+      <path class="trace" d="M10 43H102L10 99H102L10 155H102L10 211H94"/>
+      <path class="trace" d="M94 211L118 85L126 43" marker-mid="url(#tip)"/>
+      <path class="trace" d="M126 43H214L122 99H214L122 155H214L122 211H214" marker-end="url(#tip)"/>
+      <g id="nz-offsets">
+        <text x="28" y="24" class="offset">00</text><text x="84" y="24" class="offset">01</text><text x="140" y="24" class="offset">08</text><text x="196" y="24" class="offset">09</text>
+        <text x="28" y="80" class="offset">02</text><text x="84" y="80" class="offset">03</text><text x="140" y="80" class="offset">10</text><text x="196" y="80" class="offset">11</text>
+        <text x="28" y="136" class="offset">04</text><text x="84" y="136" class="offset">05</text><text x="140" y="136" class="offset">12</text><text x="196" y="136" class="offset">13</text>
+        <text x="28" y="192" class="offset">06</text><text x="84" y="192" class="offset">07</text><text x="140" y="192" class="offset">14</text><text x="196" y="192" class="offset">15</text>
+      </g>
+    </g>
+  </g>
+  <g id="l0b">
+    <rect class="node" x="674" y="157" width="282" height="298" fill="#FFFAEF"/>
+    <text x="815" y="185" text-anchor="middle" class="heading">L0B · B · ZN</text>
+    <text x="815" y="209" text-anchor="middle" class="note">块间 Z · 块内 N</text>
+    <g transform="translate(703 219)">
+      <use href="#matrix-grid" fill="#F8E6B8"/>
+      <path class="trace" d="M43 10V102L99 10V102L155 10V102L211 10V94"/>
+      <path class="trace" d="M211 94L85 118L43 126" marker-mid="url(#tip)"/>
+      <path class="trace" d="M43 126V214L99 122V214L155 122V214L211 122V214" marker-end="url(#tip)"/>
+      <g id="zn-offsets">
+        <text x="20" y="27" class="offset">00</text><text x="76" y="27" class="offset">02</text><text x="132" y="27" class="offset">04</text><text x="188" y="27" class="offset">06</text>
+        <text x="20" y="83" class="offset">01</text><text x="76" y="83" class="offset">03</text><text x="132" y="83" class="offset">05</text><text x="188" y="83" class="offset">07</text>
+        <text x="20" y="139" class="offset">08</text><text x="76" y="139" class="offset">10</text><text x="132" y="139" class="offset">12</text><text x="188" y="139" class="offset">14</text>
+        <text x="20" y="195" class="offset">09</text><text x="76" y="195" class="offset">11</text><text x="132" y="195" class="offset">13</text><text x="188" y="195" class="offset">15</text>
+      </g>
+    </g>
+  </g>
+
+  <path class="arrow" d="M305 455V481H504V505"/>
+  <path class="arrow" d="M815 455V481H616V505"/>
+  <text x="405" y="475" text-anchor="middle" class="note">A 的行</text>
+  <text x="715" y="475" text-anchor="middle" class="note">B 的列</text>
+  <rect class="node" x="444" y="505" width="232" height="49" fill="#E1EFDE"/>
+  <text x="560" y="537" text-anchor="middle">Cube · A × B</text>
+  <path class="arrow" d="M560 554V580"/>
+  <rect class="node" x="444" y="580" width="232" height="44" fill="#D5E8F6"/>
+  <text x="560" y="609" text-anchor="middle">L0C · C · NZ</text>
+  <text x="560" y="650" text-anchor="middle" class="note">数字为元素偏移，粗线标出块边界。图中每块为 2 × 2，FP16 / BF16 的实际块为 16 × 16。</text>
+</svg>

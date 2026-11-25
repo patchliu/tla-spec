@@ -29,11 +29,17 @@
 - 转换：当前唯一支持的搬运模式为 ND→NZ。不改变元素类型，不提供反向转换、其他重排格式或非对齐尾块填充。
 - 同步：装载完成后才能由矩阵运算读取；复用 L1 缓冲区前须保证先前消费者完成。
 
-**调用示例**
+![GM 中逐行存放的 ND 矩阵搬入 L1 后转为 NZ](images/dma/load_gm_to_l1.svg)
+
+将 GM 中的矩阵搬到 L1，由逐行存放的 ND 布局转换为块间按列排列、块内按行存放的 NZ 布局。 [Ascend C 算子开发指南 · 数据格式](https://www.hiascend.com/doc_center/source/zh/canncommercial/900/programug/Ascendcopdevg/atlas_ascendc_10_0037.html)
+
+**调用伪代码**
 
 ```python
 @tla.jit
 def example(src, dst):
+    # src 为 GM 中的 float16 (32, 32) ND 矩阵
+    # dst 为 L1 中的 float16 (2, 2, 16, 16) NZ 视图
     with tla.scope.cube():
         tla.load_gm_to_l1(src, dst)
 ```
@@ -134,7 +140,7 @@ def example(x, y):
 | `src` | 源缓冲区 | tla.buffer | L1；float16 / bfloat16 | 有效地址及 offset 按 512B 对齐；完整连续分块，见下方通用约束。 | 必填 |
 | `dst` | 目标缓冲区 | tla.buffer | L0A / L0B；与 src 类型相同 | 有效地址及 offset 按 512B 对齐；单次写入及访问跨度不得超过目标实际分配，L0A、L0B 各 64KiB。 | 必填 |
 | `params` | 搬运配置 | tla.CopyL1ToL0Params / None | 下列字段 | None 使用默认配置。 | None |
-| `params.is_transpose` | 是否转置源矩阵 | 编译期 bool | False / True | False 保持矩阵索引，True 交换行列；源视图须匹配选定模式，转置后的范围须与目的相容。 | False |
+| `params.is_transpose` | 是否按转置视图读取源矩阵 | 编译期 bool | False / True | True 时交换源矩阵的逻辑行列轴；源视图须匹配选定模式，读取范围须与目的相容。 | False |
 
 **约束**
 
@@ -144,7 +150,26 @@ def example(x, y):
 - 地址：源、目的完整访问跨度均不得越界，不提供非完整分块的自动填充。
 - 同步：调用方须保证装载、搬运、矩阵运算以及缓冲区复用之间的依赖。
 
-仓库测试：[tla_ut/dma/copy.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/copy.py#L42)。
+![L1 经 NZ 布局的 L0A 和 ZN 布局的 L0B 向 Ascend950 Cube 提供左、右矩阵](images/dma/copy_l1_to_l0.svg)
+
+在 Ascend950 上，L0A 按 NZ 存放左矩阵 A，块间按列排列（N），块内按行存放（Z）。L0B 按 ZN 存放右矩阵 B，块间按行排列（Z），块内按列存放（N）。L1 中按 NZ 存放的 B 搬入 L0B 时按 ZN 重排，使 B 同一列的 K 向元素在块内连续，供 Cube 与 A 同一行的 K 向元素做乘加。 [Ascend C API · NZ 与 ZN 布局](https://asc.gitcode.com/api/SIMD-API/c_api/cube_compute/cube_compute_fractal_intro/key_fractal_format_details.html)
+
+**调用伪代码**
+
+示例的两个 L1 源视图都按原矩阵的行列轴描述，因此使用 `is_transpose=False`。目的缓冲区分别采用 NZ 和 ZN 布局。
+
+```python
+@tla.jit
+def example(src_a, dst_a, src_b, dst_b):
+    # src_a、src_b 为 L1 中按 NZ 存放的 float16 32 × 32 矩阵 A、B
+    # dst_a 为 L0A 的 NZ 视图，dst_b 为 L0B 的 ZN 视图
+    with tla.scope.cube():
+        params = tla.CopyL1ToL0Params(is_transpose=False)
+        tla.copy_l1_to_l0(src_a, dst_a, params)
+        tla.copy_l1_to_l0(src_b, dst_b, params)
+```
+
+伪代码使用接口规格中的参数。仓库用例所用的前端版本需要显式传入 `k_part_*` 和 `m`，用例检查这些字段到 `hivm.hir.l12l0` 的映射。 [tla_ut/dma/copy.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/copy.py#L62)
 
 <a name="api-tla-make-partition-view"></a>
 
