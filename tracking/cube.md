@@ -14,6 +14,8 @@
 
 实现分析：Triton-Ascend 的 `tla/view.py::_subview` 保留源步长；本地 AscendNPU-IR `28fb0b0b3` 的 `HIVMMacroOps.cpp::MmadL1Op::verify` 未校验紧凑性，普通 RegBase `Cube/LocalMmad.cpp::mma_tile_core` 用切片 shape 重建 B 布局而不传入真实外层 stride。此源码版本与上述设备编译器不完全一致，属于解释故障的实现证据，尚非精确版本闭环。源码入口：[TLA 视图](https://github.com/triton-lang/triton-ascend/blob/6c5bb75ac8a8161a8d7cd4fbdc9db41ded3e0c57/third_party/ascend/language/tla/view.py#L59)；[HIVM 校验](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Dialect/HIVM/IR/HIVMMacroOps.cpp#L615)；[RegBase 库入口](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Template/lib/RegBase/Cube/LocalMmad.cpp#L493)。
 
+2026-12-07 候选进展：在 yun 从设备编译器对应的 `b7c56a0549dc` 源码重建基线和候选模板，均用设备上的 b7 编译器冷编译。只将普通 FP16、A/B 不转置路径的 B 描述符 `stride[0]` 传给已有模板参数后，原始四组均逐位正确；非方阵、不同 K 起点、两块 K 子视图及内部两次 L0 装载等 7 组尺寸 × 3 个 seed × 两种 B 来源也全部逐位正确。基线原例的 B 子视图仍有 3063 个错误元素；把 `MKN` 和 `RealMKN` 写死为该例实际的 `64/16/64`，但不传 B stride，错误仍为 3063 个。主线修复见 [AscendNPU-IR Draft PR !5948](https://gitcode.com/Ascend/AscendNPU-IR/merge_requests/5948)。该 PR 尚未合入，主线同版本编译器/模板尚未上卡验收，因此本页的当前限制不变。
+
 后续评审：先核对同版本编译器与模板，检查 L1→L0B 搬运、地址跨度、内层 K 分块及现有 MMAD 布局前提。若扩展支持通过设备精度与原有模式回归，再收窄地放开规格；否则在目标 lowering 对该不支持布局给出诊断，避免静默错数。仅补充规格并不等于实现已有拒绝检查。
 
 <a name="cube-001"></a>
