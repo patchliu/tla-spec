@@ -46,7 +46,7 @@ def example(x, y):
 
 ## tla.load_scalar
 
-签名：`tla.load_scalar(buf)`
+签名：`tla.load_scalar(buf, *, bypass_dcache=True)`
 
 返回：从 `buf` 读取的单个标量，dtype 与 `buf.dtype` 一致。
 
@@ -55,8 +55,11 @@ def example(x, y):
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
 | `buf` | 源缓冲区 | tla.buffer | 地址空间：GM / UB<br>数据类型：<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 单元素 Buffer，各维尺寸须在编译期为 1。 | 必填 |
+| `bypass_dcache` | 是否主动请求绕过 Scalar DCache | 编译期 bool | `True` / `False` | 仅限关键字参数，控制 A5 GM 标量读取, UB 沿用普通标量访存, 忽略bypass_dcache参数。 | `True` |
 
 在 SIMD VF 外调用。用 [tla.view](memory.md#api-tla-view) 从 GM 指针构造视图，或用 [tla.subview](memory.md#api-tla-subview) 从已有 Buffer 选取一个元素。偏移可为运行时整数，调用者须保证访问在范围内。
+
+跨核或跨流水交接须保证写入完成和数据可见。
 
 **调用示例**
 
@@ -67,13 +70,13 @@ def example(src, index):
         value = tla.load_scalar(tla.view(src, (1,), offsets=(index,)))
 ```
 
-仓库测试：[tla_ut/dma/scalar_load.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
+仓库测试见 [标量读写设备往返](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
 
 <a name="api-tla-store-scalar"></a>
 
 ## tla.store_scalar
 
-签名：`tla.store_scalar(buf, value)`
+签名：`tla.store_scalar(buf, value, *, bypass_dcache=True)`
 
 返回：None。
 
@@ -83,8 +86,9 @@ def example(src, index):
 | --- | --- | --- | --- | --- | --- |
 | `buf` | 目标缓冲区 | tla.buffer | 地址空间：GM / UB<br>数据类型：<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 单元素 Buffer，各维尺寸须在编译期为 1。 | 必填 |
 | `value` | 写入值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | Python 标量按 Triton 规则确定 dtype。同类型直接写入，包括 bfloat16。类型不同时，按 [tla.cast](#api-tla-cast) 的数值转换规则转为目标类型。 | 必填 |
+| `bypass_dcache` | 是否绕过 Scalar DCache | 编译期 bool | `True` / `False` | 仅限关键字参数，控制 A5 GM 标量写入, UB 沿用普通标量访存, 忽略bypass_dcache参数。 | `True` |
 
-在 SIMD VF 外调用。目标元素的选取和边界约束同 [tla.load_scalar](#api-tla-load-scalar)。
+在 SIMD VF 外调用。元素选取、默认旁路、对齐和同步约束同 [tla.load_scalar](#api-tla-load-scalar)。传入 `bypass_dcache=False` 时使用缓存写，每条被写的 64 B 缓存行在同一并发阶段内须由单核独占。
 
 **调用示例**
 
@@ -100,7 +104,7 @@ def example(src, dst, index):
         tla.store_scalar(tla.view(dst, (1,), offsets=(index,)), tla.load_scalar(slot))
 ```
 
-仓库测试：[tla_ut/dma/scalar_load.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
+仓库测试同 [tla.load_scalar](#api-tla-load-scalar)。
 
 <a name="api-tla-select"></a>
 
