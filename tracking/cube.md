@@ -8,15 +8,13 @@
 
 [查看规格](../spec/cube.md#api-tla-cube-mmad)
 
-当前限制：完整 B 矩阵转成 L1 NZ 后，沿 K 切部分完整块所得的非紧凑子视图，暂不直接作为普通非转置 MMAD 的 B。FP16 例中母缓冲区 `(4,4,16,16)` 的 N 块 stride 为 1024；子视图 `(4,1,16,16)` 保留该 stride，独立紧凑小块的 N 块 stride 则为 256。`subview` 只取别名，不做重排。
+当前限制：完整 B 已装入 L1 后，沿 K 切出仍保留母矩阵 N 块间距的非紧凑 NZ 子视图，暂不能直接用作 `transpose_b=False` 的普通 MMAD 操作数；从 GM 单独载入紧凑 B 小块可规避。其他 B 子视图不由本例推定。
 
-设备证据：2026-12-04 在 blue2-vpn Ascend950PR，以 Triton 3.6.0、CANN 9.1.0、随包 BiShengIR `b7c56a0549dc` 测试 64×64×64 FP16 整数输入、FP32 结果。A/B 都用独立小块及仅 A 用子视图时 `maxdiff=0`；仅 B 用子视图及 A/B 都用子视图时 `maxdiff=478`，错误集中于后 48 列。生成的 `memref.subview` 与 MMAD 操作数保留 B stride `[1024,256,16,1]`。本次没有在用户所述 2026-12-03 编译器上验证。
+基线：2026-12-04，Ascend950PR、Triton 3.6.0、CANN 9.1.0、BiShengIR `b7c56a0549dc`。FP16 64×64×64 四组 A/B 来源对照，紧凑 B 两组 `maxdiff=0`，B 子视图两组 `maxdiff=478`。B 子视图保留 stride `[1024,256,16,1]`，紧凑小块的 N 块 stride 应为 256。未在用户所述 2026-12-03 编译器上验证。
 
-实现分析：Triton-Ascend 的 `tla/view.py::_subview` 保留源步长；本地 AscendNPU-IR `28fb0b0b3` 的 `HIVMMacroOps.cpp::MmadL1Op::verify` 未校验紧凑性，普通 RegBase `Cube/LocalMmad.cpp::mma_tile_core` 用切片 shape 重建 B 布局而不传入真实外层 stride。此源码版本与上述设备编译器不完全一致，属于解释故障的实现证据，尚非精确版本闭环。源码入口：[TLA 视图](https://github.com/triton-lang/triton-ascend/blob/6c5bb75ac8a8161a8d7cd4fbdc9db41ded3e0c57/third_party/ascend/language/tla/view.py#L59)；[HIVM 校验](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Dialect/HIVM/IR/HIVMMacroOps.cpp#L615)；[RegBase 库入口](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Template/lib/RegBase/Cube/LocalMmad.cpp#L493)。
+归因：[TLA subview](https://github.com/triton-lang/triton-ascend/blob/6c5bb75ac8a8161a8d7cd4fbdc9db41ded3e0c57/third_party/ascend/language/tla/view.py#L59) 保留 stride；[RegBase 普通 MMAD 模板](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Template/lib/RegBase/Cube/LocalMmad.cpp#L493) 原来未向 L1→L0B 布局传 B 的实际 N 块间距。该源码链接与设备版本不同，不能单凭它证明设备内部实现；设备对照和后续同 b7 源码实验共同支持此归因。
 
-2026-12-07 候选进展：在 yun 从设备编译器对应的 `b7c56a0549dc` 源码重建基线和候选模板，均用设备上的 b7 编译器冷编译。只将普通 FP16、A/B 不转置路径的 B 描述符 `stride[0]` 传给已有模板参数后，原始四组均逐位正确；非方阵、不同 K 起点、两块 K 子视图及内部两次 L0 装载等 7 组尺寸 × 3 个 seed × 两种 B 来源也全部逐位正确。基线原例的 B 子视图仍有 3063 个错误元素；把 `MKN` 和 `RealMKN` 写死为该例实际的 `64/16/64`，但不传 B stride，错误仍为 3063 个。主线修复见 [AscendNPU-IR Draft PR !5948](https://gitcode.com/Ascend/AscendNPU-IR/merge_requests/5948)。该 PR 尚未合入，主线同版本编译器/模板尚未上卡验收，因此本页的当前限制不变。
-
-后续评审：先核对同版本编译器与模板，检查 L1→L0B 搬运、地址跨度、内层 K 分块及现有 MMAD 布局前提。若扩展支持通过设备精度与原有模式回归，再收窄地放开规格；否则在目标 lowering 对该不支持布局给出诊断，避免静默错数。仅补充规格并不等于实现已有拒绝检查。
+候选：同 b7 源码构建的 FP16 非转置模板将 B `stride[0]` 传给已有参数后，原始四组及 7 组尺寸 × 3 个 seed × 两种 B 来源均逐位正确；只写死 MKN/RealMKN 而不传 stride 仍错。见 [AscendNPU-IR Draft PR !5948](https://gitcode.com/Ascend/AscendNPU-IR/merge_requests/5948)。主线同版本整包尚未上卡，当前规格限制继续保留；后续再评审支持范围及非法布局诊断。
 
 <a name="cube-001"></a>
 

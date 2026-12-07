@@ -288,7 +288,7 @@ def example(a_l1, b_l1, acc_l0c):
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
 | `a` | 第一个操作数 | tla.buffer | 地址空间：L1<br>数据类型：已确认 float16 / bfloat16 / float32 / int8 的常规签名，详见其他约束 | a/b 元素类型相同，转置后的 K 相等。浮点输入累加到 float32，常规 int8 输入累加到 int32。 采用逻辑 2D 或物理 4D NZ。 | 必填 |
-| `b` | 第二个操作数 | tla.buffer | 地址空间：L1<br>数据类型：已确认 float16 / bfloat16 / float32 / int8 的常规签名，详见其他约束 | a/b 元素类型相同，转置后的 K 相等。浮点输入累加到 float32，常规 int8 输入累加到 int32。采用逻辑 2D 或物理 4D NZ；非紧凑 B 子视图的当前限制见下文。 | 必填 |
+| `b` | 第二个操作数 | tla.buffer | 地址空间：L1<br>数据类型：已确认 float16 / bfloat16 / float32 / int8 的常规签名，详见其他约束 | a/b 元素类型相同，转置后的 K 相等。浮点输入累加到 float32，常规 int8 输入累加到 int32。采用逻辑 2D 或物理 4D NZ；须满足下述子视图限制。 | 必填 |
 | `acc` | 累加器 | tla.buffer | 地址空间：L0C<br>数据类型：<br>B8：不支持<br>B16：不支持<br>B32：int32 / float32<br>B64：不支持 | 逻辑形状须等于 (real_m, real_n)。clear_accum=False 时读取已有累加值。 | 必填 |
 | `transpose_a` | 是否在乘法的逻辑索引中转置 A | 编译期 bool | False / True | 转置后须满足逻辑形状。 | False |
 | `transpose_b` | 是否在乘法的逻辑索引中转置 B | 编译期 bool | False / True | 转置后须满足逻辑形状。 | False |
@@ -297,9 +297,7 @@ def example(a_l1, b_l1, acc_l0c):
 | `real_k` | 实际使用的 K 维长度 | 编译期 int 或 None | None 或 16 的正整数倍，不超过对应 tile 维度 | None 使用全长。 | None |
 | `real_n` | 实际计算的 N 维长度 | 编译期 int 或 None | None 或 16 的正整数倍，不超过对应 tile 维度 | None 使用全长。 | None |
 
-**当前 B 子视图限制（Ascend950 RegBase）**
-
-完整 B 矩阵装入 L1 后，沿 K 取部分完整块所得的非紧凑 NZ 子视图，当前不能直接作为非转置 `b`。例如 FP16 的 L1 B 形状为 `(4,4,16,16)`，取 `tla.subview(b_l1, (0,k,0,0), (4,1,16,16))` 后，子视图仍保留母缓冲区的 N 块间距：元素 stride 为 `(1024,256,16,1)`；独立紧凑小块的 stride 为 `(256,256,16,1)`。当前普通 MMAD 路径可能编译成功却算错。请将 `B[k*16:(k+1)*16, :]` 从 GM 搬入独立的紧凑 L1 小块后调用。此限制针对上述布局，不表示所有 B 子视图均不可用。
+**当前 B 子视图限制（Ascend950 RegBase）**：`transpose_b=False` 时，完整 B 已装入 L1 后沿 K 截取、并保留母矩阵 N 块间距的非紧凑 NZ 子视图，不能直接作为 `b`。例如 FP16 B `(4,4,16,16)` 切成 `(4,1,16,16)` 后，N 块 stride 仍为 1024 个元素，紧凑小块应为 256 个元素。请从 GM 将所需 K 块载入独立的紧凑 L1 buffer；见 [CUBE-008](../tracking/cube.md#cube-008)。
 
 **调用示例**
 
