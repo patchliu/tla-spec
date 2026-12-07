@@ -99,6 +99,8 @@ def example(x, dst_ub):
 
 编译表示：memref.subview。
 
+子视图保留源缓冲区的步长，不搬运或重新排列数据；作为计算或搬运操作数时仍须满足对应操作的布局约束。
+
 支持 GM 与片上空间：`src` 须为 tla.buffer，结果继承源空间，不改变地址空间。标量指针不能直接传入；GM 缓冲区须先经 [tla.view](#api-tla-view) 从 kernel 指针建立。
 
 仅支持静态形状与静态步长：`sizes` 和 `strides` 须为编译期正整数；`offsets` 可为编译期整数或运行时整数标量。

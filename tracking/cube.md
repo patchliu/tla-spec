@@ -2,6 +2,20 @@
 
 [返回接口目录](../README.md)
 
+<a name="cube-008"></a>
+
+## CUBE-008 · tla.cube.mmad 的非紧凑 B 子视图
+
+[查看规格](../spec/cube.md#api-tla-cube-mmad)
+
+当前限制：完整 B 矩阵转成 L1 NZ 后，沿 K 切部分完整块所得的非紧凑子视图，暂不直接作为普通非转置 MMAD 的 B。FP16 例中母缓冲区 `(4,4,16,16)` 的 N 块 stride 为 1024；子视图 `(4,1,16,16)` 保留该 stride，独立紧凑小块的 N 块 stride 则为 256。`subview` 只取别名，不做重排。
+
+设备证据：2026-12-04 在 blue2-vpn Ascend950PR，以 Triton 3.6.0、CANN 9.1.0、随包 BiShengIR `b7c56a0549dc` 测试 64×64×64 FP16 整数输入、FP32 结果。A/B 都用独立小块及仅 A 用子视图时 `maxdiff=0`；仅 B 用子视图及 A/B 都用子视图时 `maxdiff=478`，错误集中于后 48 列。生成的 `memref.subview` 与 MMAD 操作数保留 B stride `[1024,256,16,1]`。本次没有在用户所述 2026-12-03 编译器上验证。
+
+实现分析：Triton-Ascend 的 `tla/view.py::_subview` 保留源步长；本地 AscendNPU-IR `28fb0b0b3` 的 `HIVMMacroOps.cpp::MmadL1Op::verify` 未校验紧凑性，普通 RegBase `Cube/LocalMmad.cpp::mma_tile_core` 用切片 shape 重建 B 布局而不传入真实外层 stride。此源码版本与上述设备编译器不完全一致，属于解释故障的实现证据，尚非精确版本闭环。源码入口：[TLA 视图](https://github.com/triton-lang/triton-ascend/blob/6c5bb75ac8a8161a8d7cd4fbdc9db41ded3e0c57/third_party/ascend/language/tla/view.py#L59)；[HIVM 校验](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Dialect/HIVM/IR/HIVMMacroOps.cpp#L615)；[RegBase 库入口](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Template/lib/RegBase/Cube/LocalMmad.cpp#L493)。
+
+后续评审：先核对同版本编译器与模板，检查 L1→L0B 搬运、地址跨度、内层 K 分块及现有 MMAD 布局前提。若扩展支持通过设备精度与原有模式回归，再收窄地放开规格；否则在目标 lowering 对该不支持布局给出诊断，避免静默错数。仅补充规格并不等于实现已有拒绝检查。
+
 <a name="cube-001"></a>
 
 ## CUBE-001 · tla.copy_ub_to_l1
