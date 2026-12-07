@@ -4,11 +4,11 @@
 
 <a name="cube-008"></a>
 
-## CUBE-008 · tla.cube.mmad 的非紧凑 B 子视图
+## CUBE-008 · tla.cube.mmad 的 B 子视图
 
 [查看规格](../spec/cube.md#api-tla-cube-mmad)
 
-当前限制：完整 B 已装入 L1 后，沿 K 切出仍保留母矩阵 N 块间距的非紧凑 NZ 子视图，暂不能直接用作 `transpose_b=False` 的普通 MMAD 操作数；从 GM 单独载入紧凑 B 小块可规避。其他 B 子视图不由本例推定。
+当前规格暂不支持 L1 中 B 矩阵的子视图直接作为普通 MMAD 操作数。这是保守的接口范围，已知失败场景是 `transpose_b=False` 时沿 K 切出的非紧凑 NZ 子视图；不能据此推定所有 B 子视图都会算错。从 GM 单独载入 B 小块可规避。
 
 基线：2026-12-04，Ascend950PR、Triton 3.6.0、CANN 9.1.0、BiShengIR `b7c56a0549dc`。FP16 64×64×64 四组 A/B 来源对照，紧凑 B 两组 `maxdiff=0`，B 子视图两组 `maxdiff=478`。B 子视图保留 stride `[1024,256,16,1]`，紧凑小块的 N 块 stride 应为 256。未在用户所述 2026-12-03 编译器上验证。
 

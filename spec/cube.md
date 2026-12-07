@@ -297,7 +297,7 @@ def example(a_l1, b_l1, acc_l0c):
 | `real_k` | 实际使用的 K 维长度 | 编译期 int 或 None | None 或 16 的正整数倍，不超过对应 tile 维度 | None 使用全长。 | None |
 | `real_n` | 实际计算的 N 维长度 | 编译期 int 或 None | None 或 16 的正整数倍，不超过对应 tile 维度 | None 使用全长。 | None |
 
-**当前 B 子视图限制（Ascend950 RegBase）**：`transpose_b=False` 时，完整 B 已装入 L1 后沿 K 截取、并保留母矩阵 N 块间距的非紧凑 NZ 子视图，不能直接作为 `b`。例如 FP16 B `(4,4,16,16)` 切成 `(4,1,16,16)` 后，N 块 stride 仍为 1024 个元素，紧凑小块应为 256 个元素。请从 GM 将所需 K 块载入独立的紧凑 L1 buffer；见 [CUBE-008](../tracking/cube.md#cube-008)。
+**当前 B 子视图限制（Ascend950 RegBase）**：暂不支持将 L1 中 B 矩阵的 `tla.subview` 结果直接作为 `b` 操作数。可将所需 B 子矩阵从 GM 载入独立的 L1 buffer；已知失败场景见 [CUBE-008](../tracking/cube.md#cube-008)。
 
 **调用示例**
 
