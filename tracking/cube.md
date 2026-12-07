@@ -2,20 +2,6 @@
 
 [返回接口目录](../README.md)
 
-<a name="cube-008"></a>
-
-## CUBE-008 · tla.cube.mmad 的 B 子视图
-
-[查看规格](../spec/cube.md#api-tla-cube-mmad)
-
-当前规格暂不支持 L1 中 B 矩阵的子视图直接作为普通 MMAD 操作数。这是保守的接口范围，已知失败场景是 `transpose_b=False` 时沿 K 切出的非紧凑 NZ 子视图；不能据此推定所有 B 子视图都会算错。从 GM 单独载入 B 小块可规避。
-
-基线：2026-12-04，Ascend950PR、Triton 3.6.0、CANN 9.1.0、BiShengIR `b7c56a0549dc`。FP16 64×64×64 四组 A/B 来源对照，紧凑 B 两组 `maxdiff=0`，B 子视图两组 `maxdiff=478`。B 子视图保留 stride `[1024,256,16,1]`，紧凑小块的 N 块 stride 应为 256。未在用户所述 2026-12-03 编译器上验证。
-
-归因：[TLA subview](https://github.com/triton-lang/triton-ascend/blob/6c5bb75ac8a8161a8d7cd4fbdc9db41ded3e0c57/third_party/ascend/language/tla/view.py#L59) 保留 stride；[RegBase 普通 MMAD 模板](https://gitcode.com/Ascend/AscendNPU-IR/blob/28fb0b0b3904cc6dedafedf8192bc5ff2a08ec9f/bishengir/lib/Template/lib/RegBase/Cube/LocalMmad.cpp#L493) 原来未向 L1→L0B 布局传 B 的实际 N 块间距。该源码链接与设备版本不同，不能单凭它证明设备内部实现；设备对照和后续同 b7 源码实验共同支持此归因。
-
-候选：同 b7 源码构建的 B16、B 非转置模板将 `stride[0]` 传给已有参数后，FP16/BF16、A 不转置/转置四套用例各 7 组尺寸 × 3 个 seed × 两种 B 来源均逐位正确；只写死 MKN/RealMKN 而不传 stride 仍错。见 [AscendNPU-IR Draft PR !5948](https://gitcode.com/Ascend/AscendNPU-IR/merge_requests/5948)。主线同版本整包尚未上卡，当前规格限制继续保留；后续再评审支持范围及非法布局诊断。
-
 <a name="cube-001"></a>
 
 ## CUBE-001 · tla.copy_ub_to_l1
