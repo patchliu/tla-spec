@@ -70,7 +70,7 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 
 | 原调用 | 对应接口 | 迁移时核对 |
 | --- | --- | --- |
-| vfull / vsplat | vdups | 输入是标量，不能直接改成接收向量的 vdupv；任意长度和 B64 类型覆盖须另核对。 |
+| vfull / vsplat | [vdup](../spec/simd.md#api-tla-simd-vdup) | vdup 接收标量并返回满寄存器。任意长度和 B64 类型覆盖须另核对。 |
 | vreduce_max | vcmax + vdupv | 多向量输入先逐元素 vmax 合并，再归约和广播。 |
 | vreduce_sum | vcadd | 核对 dtype；当前 vcadd 规格仅列 int32 / float32。 |
 | vbroadcast | vdupv | low 参数映射为 POS.LOWEST / HIGHEST。 |

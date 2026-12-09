@@ -849,10 +849,13 @@ def example(a_ub, b_ub):
 仓库测试：[tla_ut/simd/elementwise.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/elementwise.py#L57)。
 
 <a name="api-tla-simd-vdups"></a>
+<a name="api-tla-simd-vdup"></a>
 
-## tla.simd.vdups
+## tla.simd.vdup
 
-签名：`tla.simd.vdups(scalar, dtype, mask=None, mode=tla.simd.MODE.ZEROING)`
+TLA 实现仍提供旧调用名 `tla.simd.vdups` 作为兼容别名。
+
+签名：`tla.simd.vdup(scalar, dtype, mask=None, mode=tla.simd.MODE.ZEROING)`
 
 返回：tla.vector。
 
@@ -871,10 +874,10 @@ def example(a_ub, b_ub):
 @tla.jit
 def example():
     with tla.scope.simd():
-        tile = tla.simd.vdups(1.0, tl.float32)
+        tile = tla.simd.vdup(1.0, tl.float32)
 ```
 
-仓库测试：[tla_ut/simd/simd_tail.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/simd_tail.py#L105)。
+仓库测试：[tla_ut/simd/vdup.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/vdup.py#L64)。
 
 <a name="api-tla-simd-vdupv"></a>
 
@@ -2660,6 +2663,6 @@ def example(a_ub, b_ub):
 def example(src_ub):
     with tla.scope.simd():
         src = tla.simd.vlds(src_ub[0])
-        acc = tla.simd.vdups(0, tl.uint16)
+        acc = tla.simd.vdup(0, tl.uint16)
         counts = tla.simd.chistv2(acc, src, tla.simd.pset(8), 0)
 ```
