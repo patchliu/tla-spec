@@ -44,7 +44,7 @@ def example(src, dst):
         tla.load_gm_to_l1(src, dst)
 ```
 
-仓库测试：[tla_ut/dma/nd2nz.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/nd2nz.py#L22)。
+仓库测试：[tla_ut/dma/nd2nz.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/nd2nz.py#L22)。
 
 <a name="api-tla-load-gm-to-ub"></a>
 
@@ -90,7 +90,7 @@ def example(x):
         tla.load_gm_to_ub(tla.view(x, (2, 30)), dst, p)
 ```
 
-仓库测试：`tla_ut/dma/load_store.py`。
+仓库测试：[tla_ut/dma/load_store.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/load_store.py#L30)。
 
 <a name="api-tla-store-ub-to-gm"></a>
 
@@ -125,7 +125,7 @@ def example(x, y):
         tla.store_ub_to_gm(tile, tla.view(y, (2, 32)))
 ```
 
-仓库测试：`tla_ut/dma/load_store.py`。
+仓库测试：[tla_ut/dma/load_store.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/load_store.py#L31)。
 
 <a name="api-tla-copy-l1-to-l0"></a>
 
@@ -169,7 +169,7 @@ def example(src_a, dst_a, src_b, dst_b):
         tla.copy_l1_to_l0(src_b, dst_b, params)
 ```
 
-伪代码使用接口规格中的参数。仓库用例所用的前端版本需要显式传入 `k_part_*` 和 `m`，用例检查这些字段到 `hivm.hir.l12l0` 的映射。 [tla_ut/dma/copy.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/copy.py#L62)
+仓库测试：[tla_ut/dma/copy.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/copy.py#L63)。用例分别以 L0A 和 L0B 为目标，覆盖 `is_transpose` 的两种取值，并检查 `hivm.hir.l12l0` 中的 `k_part_*` 和 `m` 等字段。
 
 <a name="api-tla-make-partition-view"></a>
 

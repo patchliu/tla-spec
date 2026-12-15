@@ -161,6 +161,8 @@ def example():
 
 编译表示：hivm.hir.set_flag。
 
+源 pipe（`pipe1`）与目标 pipe（`pipe2`）必须不同。例如 `MTE2 → MTE2` 是非法的 producer → consumer 配对，若进入运行阶段，`wait_flag` 可能一直等不到事件，导致 AI Core 超时。
+
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
 | `pipe1` | 生产者流水线 | 编译期 tla.sync.PIPE | S / V / M / MTE1 / MTE2 / MTE3 / F | 按核心的流水线使用域配对。 | 必填 |
@@ -188,6 +190,8 @@ def example():
 返回：None。
 
 编译表示：hivm.hir.wait_flag。
+
+源 pipe（`pipe1`）与目标 pipe（`pipe2`）必须不同。例如 `MTE2 → MTE2` 是非法的 producer → consumer 配对，若进入运行阶段，`wait_flag` 可能一直等不到事件，导致 AI Core 超时。
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |

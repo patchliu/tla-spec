@@ -40,13 +40,13 @@ def example(x, y):
         tla.set_atomic(tla.AtomicKind.NONE, tl.float32)
 ```
 
-仓库测试：[tla_ut/dma/set_atomic.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/set_atomic.py#L35)。
+仓库测试：[tla_ut/dma/set_atomic.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/set_atomic.py#L35)。
 
 <a name="api-tla-load-scalar"></a>
 
 ## tla.load_scalar
 
-签名：`tla.load_scalar(buf)`
+签名：`tla.load_scalar(buf, *, bypass_dcache=True)`
 
 返回：从 `buf` 读取的单个标量，dtype 与 `buf.dtype` 一致。
 
@@ -55,8 +55,11 @@ def example(x, y):
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
 | `buf` | 源缓冲区 | tla.buffer | 地址空间：GM / UB<br>数据类型：<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 单元素 Buffer，各维尺寸须在编译期为 1。 | 必填 |
+| `bypass_dcache` | 是否主动请求绕过 Scalar DCache | 编译期 bool | `True` / `False` | 仅限关键字参数，控制 A5 GM 标量读取, UB 沿用普通标量访存, 忽略bypass_dcache参数。 | `True` |
 
 在 SIMD VF 外调用。用 [tla.view](memory.md#api-tla-view) 从 GM 指针构造视图，或用 [tla.subview](memory.md#api-tla-subview) 从已有 Buffer 选取一个元素。偏移可为运行时整数，调用者须保证访问在范围内。
+
+跨核或跨流水交接须保证写入完成和数据可见。
 
 **调用示例**
 
@@ -67,13 +70,13 @@ def example(src, index):
         value = tla.load_scalar(tla.view(src, (1,), offsets=(index,)))
 ```
 
-仓库测试：[tla_ut/dma/scalar_load.py](https://github.com/lbqg1234/triton-ascend/blob/f95044e5a3ac1174a0c343ac7c3e5e2fc7d66397/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
+仓库测试见 [标量读写设备往返](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
 
 <a name="api-tla-store-scalar"></a>
 
 ## tla.store_scalar
 
-签名：`tla.store_scalar(buf, value)`
+签名：`tla.store_scalar(buf, value, *, bypass_dcache=True)`
 
 返回：None。
 
@@ -83,8 +86,9 @@ def example(src, index):
 | --- | --- | --- | --- | --- | --- |
 | `buf` | 目标缓冲区 | tla.buffer | 地址空间：GM / UB<br>数据类型：<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 单元素 Buffer，各维尺寸须在编译期为 1。 | 必填 |
 | `value` | 写入值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | Python 标量按 Triton 规则确定 dtype。同类型直接写入，包括 bfloat16。类型不同时，按 [tla.cast](#api-tla-cast) 的数值转换规则转为目标类型。 | 必填 |
+| `bypass_dcache` | 是否绕过 Scalar DCache | 编译期 bool | `True` / `False` | 仅限关键字参数，控制 A5 GM 标量写入, UB 沿用普通标量访存, 忽略bypass_dcache参数。 | `True` |
 
-在 SIMD VF 外调用。目标元素的选取和边界约束同 [tla.load_scalar](#api-tla-load-scalar)。
+在 SIMD VF 外调用。元素选取、默认旁路、对齐和同步约束同 [tla.load_scalar](#api-tla-load-scalar)。传入 `bypass_dcache=False` 时使用缓存写，每条被写的 64 B 缓存行在同一并发阶段内须由单核独占。
 
 **调用示例**
 
@@ -100,7 +104,7 @@ def example(src, dst, index):
         tla.store_scalar(tla.view(dst, (1,), offsets=(index,)), tla.load_scalar(slot))
 ```
 
-仓库测试：[tla_ut/dma/scalar_load.py](https://github.com/lbqg1234/triton-ascend/blob/f95044e5a3ac1174a0c343ac7c3e5e2fc7d66397/third_party/ascend/unittest/tla_ut/dma/scalar_load.py#L211)。
+仓库测试同 [tla.load_scalar](#api-tla-load-scalar)。
 
 <a name="api-tla-select"></a>
 
@@ -112,9 +116,9 @@ def example(src, dst, index):
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `condition` | 选择条件 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入。 | 必填 |
-| `true_value` | 条件为真时选取的值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入。 | 必填 |
-| `false_value` | 条件为假时选取的值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入。 | 必填 |
+| `condition` | 选择条件 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入，规格范围不含 float64。 | 必填 |
+| `true_value` | 条件为真时选取的值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入，规格范围不含 float64。 | 必填 |
+| `false_value` | 条件为假时选取的值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入，规格范围不含 float64。 | 必填 |
 
 两个分支表达式都会在选择前求值，未选中的分支也须满足类型约束。不能用 `select` 保护越界访存或副作用；需要条件执行时使用显式控制流。
 
@@ -126,7 +130,7 @@ def example(x):
     value = tla.select(x > 0, x, 0)
 ```
 
-仓库测试：[tla_ut/scalar/select.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/select.py#L35)。
+仓库测试：[tla_ut/scalar/select.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/select.py#L35)。
 
 <a name="api-tla-abs"></a>
 
@@ -150,7 +154,7 @@ def example(x):
     value = tla.abs(x)
 ```
 
-仓库测试：[tla_ut/scalar/abs.py](https://github.com/triton-lang/triton-ascend/blob/33819a5b6a9bb503e46da2a6e5962f0cd0c44393/third_party/ascend/unittest/tla_ut/scalar/abs.py#L36)。
+仓库测试：[tla_ut/scalar/abs.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/abs.py#L36)。
 
 <a name="api-xor"></a>
 
@@ -183,8 +187,8 @@ def example(x, y):
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `input` | 待转换的标量 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 输入。不支持将 `float64` 数值转换为更窄的浮点类型。在 Ascend950 上，运行时 `float64` 转整数仅支持等宽 `bitcast`。 | 必填 |
-| `dtype` | 目标类型 | 编译期标量 tl.dtype | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 不接受 bfloat16。按源和目标类型对执行 Triton cast。 | 必填 |
+| `input` | 待转换的标量 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 / float64 | 不接受 bfloat16。float64 不支持数值窄化到更窄的浮点类型。Ascend950 上，运行时 float64 转整数仅支持等宽 bitcast。 | 必填 |
+| `dtype` | 目标类型 | 编译期标量 tl.dtype | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16 / float16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 不接受 bfloat16。Ascend950 前端拒绝 float64 目标，包括数值转换和等宽 bitcast。 | 必填 |
 | `fp_downcast_rounding` | 浮点窄化舍入模式 | 编译期 str 或 None | None / rtne / rtz | 仅用于 Triton 支持的浮点窄化类型对。 | None |
 | `bitcast` | 是否按位重解释 | 编译期 bool | False / True | True 需要等位宽。 | False |
 
@@ -196,7 +200,7 @@ def example(x):
     value = tla.cast(x, tl.int32)
 ```
 
-仓库测试：[tla_ut/scalar/cast.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/cast.py#L40)。
+仓库测试：[tla_ut/scalar/cast.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/cast.py#L41)。
 
 <a name="api-tla-cdiv"></a>
 
@@ -219,7 +223,7 @@ def example(x):
     value = tla.cdiv(x, 16)
 ```
 
-仓库测试：[tla_ut/scalar/cdiv.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/cdiv.py#L42)。
+仓库测试：[tla_ut/scalar/cdiv.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/cdiv.py#L42)。
 
 <a name="api-tla-clamp"></a>
 
@@ -231,12 +235,12 @@ def example(x):
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `x` | 输入值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。 | 必填 |
-| `min` | 下界 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。不得为 NaN，且须满足 min ≤ max。 | 必填 |
-| `max` | 上界 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。不得为 NaN，且须满足 min ≤ max。 | 必填 |
+| `x` | 输入值 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。 | 必填 |
+| `min` | 下界 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。不得为 NaN，且须满足 min ≤ max。 | 必填 |
+| `max` | 上界 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。不得为 NaN，且须满足 min ≤ max。 | 必填 |
 | `propagate_nan` | 选择 NaN 传播规则 | 编译期 tl.PropagateNan | NONE / ALL | 仅作用于 x。NONE 下 NaN x 暂不支持；ALL 传播 x 的 NaN。 | tl.PropagateNan.NONE |
 
-约束：三个输入须共同形成浮点计算，全部为整数或 bool 的组合不支持。整数或 bool 可与本表允许的浮点输入混合，按 Triton 规则提升；每个原始输入均拒绝 float16 和 bfloat16。
+约束：三个输入须共同形成浮点计算，全部为整数或 bool 的组合不支持。整数或 bool 可与本表允许的浮点输入混合，按 Triton 规则提升。
 
 任一上下界为 NaN 或 `min > max` 时行为未定义，ALL 不改变该约束。调用者须保证运行时输入合法，接口不插入运行时 NaN 或边界检查。
 
@@ -248,7 +252,7 @@ def example(x: tl.float32):
     value = tla.clamp(x, 0.0, 255.0)
 ```
 
-仓库测试：[tla_ut/scalar/clamp.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/clamp.py#L46)。
+仓库测试：[tla_ut/scalar/clamp.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/clamp.py#L44)。
 
 <a name="api-tl-constexpr"></a>
 
@@ -274,7 +278,7 @@ def example(size: tl.constexpr):
     tile = tla.alloc((size,), tl.float32)
 ```
 
-仓库测试：[tla_ut/scope/gm2l1.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scope/gm2l1.py#L22)。
+仓库测试：[tla_ut/scope/gm2l1.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scope/gm2l1.py#L22)。
 
 <a name="api-tla-infinity"></a>
 
@@ -296,7 +300,7 @@ def example():
     value = tla.infinity(tl.float32)
 ```
 
-仓库测试：[tla_ut/scalar/infinity.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/infinity.py#L40)。
+仓库测试：[tla_ut/scalar/infinity.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/infinity.py#L40)。
 
 <a name="api-tla-maximum"></a>
 
@@ -308,11 +312,9 @@ def example():
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `a` | 第一个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。 | 必填 |
-| `b` | 第二个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。 | 必填 |
+| `a` | 第一个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。 | 必填 |
+| `b` | 第二个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。 | 必填 |
 | `propagate_nan` | 选择 NaN 传播规则 | 编译期 tl.PropagateNan | NONE / ALL | NONE 下恰有一个输入为 NaN 的组合暂不支持；ALL 的语义是传播任一输入的 NaN。 | tl.PropagateNan.NONE |
-
-约束：float16 和 bfloat16 在类型提升前按原始操作数检查。
 
 **调用示例**
 
@@ -322,7 +324,7 @@ def example(x, y):
     value = tla.maximum(x, y)
 ```
 
-仓库测试：[tla_ut/scalar/maximum.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/maximum.py#L43)。
+仓库测试：[tla_ut/scalar/maximum.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/maximum.py#L43)。
 
 <a name="api-tla-max-value"></a>
 
@@ -344,7 +346,7 @@ def example():
     value = tla.max_value(tl.int32)
 ```
 
-仓库测试：[tla_ut/scalar/max_value.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/max_value.py#L54)。
+仓库测试：[tla_ut/scalar/max_value.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/max_value.py#L54)。
 
 <a name="api-tla-minimum"></a>
 
@@ -356,11 +358,9 @@ def example():
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `a` | 第一个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。 | 必填 |
-| `b` | 第二个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。不接受 bfloat16 或 float16 输入。 | 必填 |
+| `a` | 第一个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。 | 必填 |
+| `b` | 第二个操作数 | 标量（bool / int / float） | 数据类型：<br>B1：int1<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 按 Triton 标量转换和类型提升处理。类型提升前不接受 bfloat16 或 float16，Ascend950 前端还拒绝 float64。 | 必填 |
 | `propagate_nan` | 选择 NaN 传播规则 | 编译期 tl.PropagateNan | NONE / ALL | NONE 下恰有一个输入为 NaN 的组合暂不支持；ALL 的语义是传播任一输入的 NaN。 | tl.PropagateNan.NONE |
-
-约束：float16 和 bfloat16 在类型提升前按原始操作数检查。
 
 **调用示例**
 
@@ -370,4 +370,4 @@ def example(x, y):
     value = tla.minimum(x, y)
 ```
 
-仓库测试：[tla_ut/scalar/minimum.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/scalar/minimum.py#L43)。
+仓库测试：[tla_ut/scalar/minimum.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/scalar/minimum.py#L43)。

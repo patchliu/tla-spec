@@ -133,7 +133,7 @@ def example(x_ub, y):
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `dst` | 待填充的缓冲区 | tla.buffer | UB；float32 / bfloat16 / int32；1D / 2D | 连续、offset=0 的直接分配或等价 reshape；不支持 subview（含零偏移）、动态偏移或额外行间距。允许非对齐尾部。 | 必填 |
+| `dst` | 待填充的缓冲区 | tla.buffer | UB；float32 / bfloat16 / int32 | 连续、offset=0 的直接分配或等价 reshape；不支持 subview（含零偏移）、动态偏移或额外行间距。允许非对齐尾部。 | 必填 |
 | `value` | 广播标量 | Python int / Python float | 仅限下表组合 | 整数须在 [-2**31,2**31-1] 内；浮点目的按目的类型舍入。不接受 bool 或 tensor（含标量 tl.tensor）。 | 必填 |
 
 | 目的元素类型 | Python 常量 |
