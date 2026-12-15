@@ -26,13 +26,18 @@
 - 同步：多个 AIV 写共享 L1 时，目的范围不得重叠；AIV 写入后供 AIC 读取前须建立跨核同步。
 - 填充：不提供 `pad_mode`、`pad_value`，不自动补齐非对齐数据。
 
-**调用示例**
+**调用伪代码**
+
+搬运按源和目的视图各自的行步长定位每一行，复制该行的有效元素。
 
 ```python
 @tla.jit
 def example(src, dst):
+    # src 为 UB 中的 float16 (3, 64) 视图，步长为 (80, 1)
+    # dst 为 L1 中的 float16 (3, 64) 视图，步长为 (96, 1)
     with tla.scope.vector():
-        tla.copy_ub_to_l1(src, dst)
+        if tla.sub_block_id() == 0:
+            tla.copy_ub_to_l1(src, dst)
 ```
 
 仓库测试：[tla_ut/dma/copy.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/dma/copy.py#L19)。
@@ -57,11 +62,17 @@ def example(src, dst):
 - 容量：访问跨度（含偏移及行间距）不得超过各自实际分配和可用 L1、UB 空间。
 - 同步：目标为 AIV sub-block 0 的 UB；AIC 发出跨核同步后，由该子块读取。
 
-**调用示例**
+![L1 中的 NZ 矩阵搬入 AIV 子块 0 的 UB 后转为 ND](images/cube/copy_l1_to_ub.svg)
+
+将 L1 中的矩阵搬到 UB，由块间按列排列、块内按行存放的 NZ 布局转换为逐行存放的 ND 布局。 [Ascend C 算子开发指南 · 数据格式](https://www.hiascend.com/doc_center/source/zh/canncommercial/900/programug/Ascendcopdevg/atlas_ascendc_10_0037.html)
+
+**调用伪代码**
 
 ```python
 @tla.jit
 def example(src, dst):
+    # src 为 L1 中按 NZ 存放的 float16 32 × 32 矩阵，视图形状为 (2, 2, 16, 16)
+    # dst 为 AIV sub-block 0 的 UB，按 float16 (32, 32) ND 视图接收
     with tla.scope.cube():
         tla.copy_l1_to_ub(src, dst)
 ```
@@ -130,6 +141,25 @@ def example(src, dst):
 - 容量：源、目的访问范围不得超出实际分配及各自可用容量。
 
 - AIC 完成写入后必须建立跨核依赖，再由对应 AIV 子块读取。单目标仅由指定子块消费；双目标分别消费对应行分块或列分块。
+
+![同一 AI Core 内，Fixpipe 将 L0C 矩阵按列或按行分送至两个 AIV 的 UB](images/cube/copy_l0c_to_ub.svg)
+
+在 `NZ2ND` 双目标模式下，Fixpipe 将 L0C 的结果转换为 ND，并将等分后的两部分写入同一 AI Core 内两个 AIV 各自的 UB。`COLUMN_SPLIT` 将左、右半矩阵分别写入 UB0、UB1。`ROW_SPLIT` 将上、下半矩阵分别写入 UB0、UB1。 [Ascend C API · 双目标模式](https://asc.gitcode.com/api/SIMD-API/basic_api/cube_compute_ISASI/cube_store_key_features/L0C_to_UB_dual_target_mode.html) · [Fixpipe 图 5](https://www.hiascend.com/doc_center/source/zh/CANNCommunityEdition/910beta2/API/ascendcopapi/atlasascendc_api_07_0251.html#ZH-CN_TOPIC_0000002587659358__fig8810182815117)
+
+**调用伪代码**
+
+```python
+@tla.jit
+def example(src, dst):
+    # src 为 L0C 中的 float32 32 × 32 累加矩阵，NZ 视图形状为 (2, 2, 16, 16)
+    # dst 为 UB 目的视图，两个 AIV 各接收 float32 (32, 16) 的 ND 矩阵
+    with tla.scope.cube():
+        tla.copy_l0c_to_ub(src, dst, tla.FixpipeL0C2UBParams(
+            dma_mode=tla.FixpipeDMAMode.NZ2ND,
+            dual_dst_mode=tla.FixpipeDualDstMode.COLUMN_SPLIT,
+            sub_block_idx=None,
+        ))
+```
 
 仓库测试：[tla_ut/cube/gemm_bias.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/cube/gemm_bias.py#L35)。
 
