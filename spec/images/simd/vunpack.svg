@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="590" viewBox="0 0 1280 590" role="img" aria-labelledby="title desc">
+  <title id="title">vunpack 将 int32 扩展到 int64</title>
+  <desc id="desc">在相同的四个源值中，mask 禁用下标 1。零扩展将 -1 转成 4294967295，符号扩展保留 -1。两种输出均在下标 1 填 0。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #191919; font-size: 26px; }
+    .value { fill: #FFFFFF; }
+    .note { font-size: 20px; }
+    .index { font-size: 18px; }
+    .caption { font-size: 25px; }
+  </style>
+  <rect width="1280" height="590" fill="#FFFFFF"/>
+  <text x="640" y="42" text-anchor="middle">int32 → int64</text>
+  <g id="source">
+  <text x="260" y="137" text-anchor="end">src</text>
+    <rect x="284" y="98" width="200" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="384" y="137" text-anchor="middle" class="value">-1</text>
+    <text x="384" y="88" text-anchor="middle" class="index">0</text>
+    <rect x="484" y="98" width="200" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="584" y="137" text-anchor="middle" class="value">7</text>
+    <text x="584" y="88" text-anchor="middle" class="index">1</text>
+    <rect x="684" y="98" width="200" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="784" y="137" text-anchor="middle" class="value">-3</text>
+    <text x="784" y="88" text-anchor="middle" class="index">2</text>
+    <rect x="884" y="98" width="200" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="984" y="137" text-anchor="middle" class="value">42</text>
+    <text x="984" y="88" text-anchor="middle" class="index">3</text>
+  </g>
+  <g id="predicate">
+  <text x="260" y="207" text-anchor="end">mask</text>
+    <rect x="284" y="175" width="200" height="46" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="384" y="207" text-anchor="middle">1</text>
+    <rect x="484" y="175" width="200" height="46" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="584" y="207" text-anchor="middle">0</text>
+    <rect x="684" y="175" width="200" height="46" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="784" y="207" text-anchor="middle">1</text>
+    <rect x="884" y="175" width="200" height="46" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="984" y="207" text-anchor="middle">1</text>
+  </g>
+  <path transform="translate(384 240)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <path transform="translate(584 240)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <path transform="translate(784 240)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <path transform="translate(984 240)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <g id="zero-extend">
+  <text x="260" y="369" text-anchor="end">signed=False</text>
+    <rect x="284" y="330" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="384" y="369" text-anchor="middle" class="value">4294967295</text>
+    <text x="384" y="320" text-anchor="middle" class="index">0</text>
+    <rect x="484" y="330" width="200" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="584" y="369" text-anchor="middle">0</text>
+    <text x="584" y="320" text-anchor="middle" class="index">1</text>
+    <rect x="684" y="330" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="784" y="369" text-anchor="middle" class="value">4294967293</text>
+    <text x="784" y="320" text-anchor="middle" class="index">2</text>
+    <rect x="884" y="330" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="984" y="369" text-anchor="middle" class="value">42</text>
+    <text x="984" y="320" text-anchor="middle" class="index">3</text>
+  </g>
+  <g id="sign-extend">
+  <text x="260" y="471" text-anchor="end">signed=True</text>
+    <rect x="284" y="432" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="384" y="471" text-anchor="middle" class="value">-1</text>
+    <text x="384" y="422" text-anchor="middle" class="index">0</text>
+    <rect x="484" y="432" width="200" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="584" y="471" text-anchor="middle">0</text>
+    <text x="584" y="422" text-anchor="middle" class="index">1</text>
+    <rect x="684" y="432" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="784" y="471" text-anchor="middle" class="value">-3</text>
+    <text x="784" y="422" text-anchor="middle" class="index">2</text>
+    <rect x="884" y="432" width="200" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="984" y="471" text-anchor="middle" class="value">42</text>
+    <text x="984" y="422" text-anchor="middle" class="index">3</text>
+  </g>
+  <text x="640" y="537" text-anchor="middle" class="note">vunpack 将 64 个源元素逐一扩展到两个向量寄存器，图中仅展示前四个实际值。</text>
+  <text x="640" y="569" text-anchor="middle" class="note">mask 按结果下标选择元素，1 = true，0 = false。禁用的位置填 0。</text>
+</svg>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
-  <title id="title">vcvt：类型转换、奇偶位置与 mask</title>
-  <desc id="desc">左图 float32 转 float16：源 a、b、c、d，mask 为 1、0、1、1；转换后的 a、c、d 写入选定奇偶位置。右图 float16 转 float32：源 a 至 h，mask 为 1、1、0、1、1、0、1、1；EVEN 读取 a、c、e、g，ODD 读取 b、d、f、h，禁用源对应的结果不写入。灰格在 ZEROING 下填零，在 MERGING 下保留已初始化目标对应位置的原值。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1000" viewBox="0 0 1280 1000" role="img" aria-labelledby="title desc">
+  <title id="title">vcvt 的奇偶位置、四选一位置与源 mask</title>
+  <desc id="desc">左图 float32 转 float16：源 a、b、c、d，mask 为 1、0、1、1；转换后的 a、c、d 写入选定奇偶位置。右图 float16 转 float32：源 a 至 h，mask 为 1、1、0、1、1、0、1、1；EVEN 读取 a、c、e、g，ODD 读取 b、d、f、h，禁用的源所对应的结果填零。下图中 300 和 -1 取低字节，分别写入第 2 和第 6 号位置。</desc>
   <style>
     text { font-family: Arial, "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #191919; font-size: 26px; }
     .value { fill: #FFFFFF; }
@@ -9,7 +9,7 @@
     .index { font-size: 18px; }
     .caption { font-size: 25px; }
   </style>
-  <rect width="1280" height="640" fill="#FFFFFF"/>
+  <rect width="1280" height="1000" fill="#FFFFFF"/>
   <text x="368" y="38" text-anchor="middle">float32 → float16</text>
   <g id="narrow-src">
     <rect x="168" y="100" width="100" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
@@ -170,7 +170,53 @@
   <text x="1158" y="438" text-anchor="middle" class="index">3</text>
   </g>
   <text x="784" y="488" text-anchor="end">ODD</text>
-  <text x="640" y="558" text-anchor="middle" class="caption">vcvt：位置选择与源 mask（仅展示向量开头）</text>
-  <text x="640" y="591" text-anchor="middle" class="note">a′ 为转换后的 a；mask 中 1 = true，0 = false。</text>
-  <text x="640" y="619" text-anchor="middle" class="note">灰格：ZEROING 填 0；MERGING 保留已初始化目标对应位置的原值。</text>
+  <text x="640" y="548" text-anchor="middle" class="note">a′ 表示 a 转换后的值。灰格表示未选中或被 mask 禁用的位置，结果为 0。</text>
+  <text x="640" y="610" text-anchor="middle">int32 → int8     (sat=False, pp="pp2")</text>
+  <g id="integer-src">
+  <text x="260" y="691" text-anchor="end">src</text>
+    <rect x="284" y="657" width="400" height="50" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="484" y="691" text-anchor="middle" class="value">300</text>
+    <text x="484" y="647" text-anchor="middle" class="index">0</text>
+    <rect x="684" y="657" width="400" height="50" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+    <text x="884" y="691" text-anchor="middle" class="value">-1</text>
+    <text x="884" y="647" text-anchor="middle" class="index">1</text>
+  </g>
+  <g id="integer-mask">
+  <text x="260" y="746" text-anchor="end">mask</text>
+    <rect x="284" y="717" width="400" height="40" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="484" y="746" text-anchor="middle">1</text>
+    <rect x="684" y="717" width="400" height="40" fill="#D6D6D6" stroke="#191919" stroke-width="2.4"/>
+    <text x="884" y="746" text-anchor="middle">1</text>
+  </g>
+  <path transform="translate(484 771)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <path transform="translate(884 771)" d="M -9 0 H 9 V 22 H 18 L 0 48 L -18 22 H -9 Z" fill="#582877" stroke="#191919" stroke-width="2.4"/>
+  <g id="integer-pp2">
+  <text x="260" y="892" text-anchor="end">pp2</text>
+    <rect x="284" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="334" y="892" text-anchor="middle">0</text>
+    <text x="334" y="846" text-anchor="middle" class="index">0</text>
+    <rect x="384" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="434" y="892" text-anchor="middle">0</text>
+    <text x="434" y="846" text-anchor="middle" class="index">1</text>
+    <rect x="484" y="856" width="100" height="54" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="534" y="892" text-anchor="middle" class="value">44</text>
+    <text x="534" y="846" text-anchor="middle" class="index">2</text>
+    <rect x="584" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="634" y="892" text-anchor="middle">0</text>
+    <text x="634" y="846" text-anchor="middle" class="index">3</text>
+    <rect x="684" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="734" y="892" text-anchor="middle">0</text>
+    <text x="734" y="846" text-anchor="middle" class="index">4</text>
+    <rect x="784" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="834" y="892" text-anchor="middle">0</text>
+    <text x="834" y="846" text-anchor="middle" class="index">5</text>
+    <rect x="884" y="856" width="100" height="54" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="934" y="892" text-anchor="middle" class="value">-1</text>
+    <text x="934" y="846" text-anchor="middle" class="index">6</text>
+    <rect x="984" y="856" width="100" height="54" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+    <text x="1034" y="892" text-anchor="middle">0</text>
+    <text x="1034" y="846" text-anchor="middle" class="index">7</text>
+  </g>
+  <text x="640" y="948" text-anchor="middle" class="note">vcvt 将每个 int32 的低 8 位写入下标 4*i+2。图中只画出 64 个输入的前两个和 256 个输出的前八个。</text>
+  <text x="640" y="980" text-anchor="middle" class="note">所有示例均按源元素读取 mask，1 = true，0 = false。</text>
 </svg>
