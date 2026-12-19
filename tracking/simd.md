@@ -18,7 +18,7 @@
 
 ## SIMD 枚举参数
 
-规格已将 PAT、ROUND、PART、POS 定为枚举，并为 vlds / vld2 / vsts / pld 的 dist、vunpack.pp、vdiv / vexp / vsqrt 的 precision 分别约定 LOAD_DIST / STORE_DIST / PRED_DIST、PP、PRECISION；membar.scope 使用 SCOPE 枚举。各接口仅接受参数表列出的成员；vsts.dist 和 precision 保留 None。
+规格已将 PAT、ROUND、PART、POS 定为枚举，并为 vlds / vld2 / vsts / pld 的 dist、vunpack.pp 与 vcvt.pp、vdiv / vexp / vsqrt 的 precision 分别约定 LOAD_DIST / STORE_DIST / PRED_DIST、PP、PRECISION；membar.scope 使用 SCOPE 枚举。vsts.dist 和 precision 保留 None。两个整数转换入口目前使用字符串传递 pp，参见[整数转换](#simd-integer-conversion)。
 
 实现基线 `0227cde` / `d54604c` 中，PAT / ROUND / PART / POS 仍是字符串常量集合，membar.scope 仍接收字符串，新增枚举尚未提供。待前端补枚举定义、成员校验及字符串拒绝用例；本次仅更新规格，未修改代码或执行设备验证。
 
@@ -44,13 +44,24 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 | --- | --- |
 | pset | 固定图样统一使用 pset。旧前端 pset(64) 生成 32 个谓词元素，B64 数据向量却有 64 个；64 元素全真谓词使用 pset(32, PAT.ALL)。需直接验证谓词长度和 true/false 分布，并补充 M3 / M4 的目标语义。 |
 | vcmp / vcmps | 保留现有 EQ / LT 默认值；“修改默认”的评审未给出目标值，待确认。补浮点特殊值与无符号比较边界。 |
-| vci | 现有引用主要作为其他测试的辅助操作；需直接验证递增序列。 |
 | vcmax / vcmin | add_cmp.py 只核对 lane 0；目标绑定及未写入位置保留原值尚无对应测试。 |
 | vmin / vmuls | 已改为公共专用测试；vmin.py 的 MERGING 参考值仍为补零，需先补齐目标绑定，再验证保留目标旧值。vmuls 的 float32 用例不能覆盖 B64 常量和标量拒绝规则。 |
 | vaddc / vsubc / vaddcs / vsubcs | 保留当前长度差异：vaddc 至多 64 元素，后三者要求满 64 元素；统一限制前先确认短向量需求。 |
 | vabs / vdiv | 最小负整数的绝对值、整数除零及最小负数除以 −1 的结果需按目标确认，不新增饱和或异常承诺。 |
 | vscatter | 仅补充写入及同步责任；readonly 声明、别名和写后重读问题继续跟踪，不能凭补屏障就认定修复。 |
 | vselr / dhistv2 / chistv2 | vselr 保留现有 uint16 范围；扩展类型和三者的最终主线入口、公开测试仍需确认。 |
+
+<a name="simd-vci"></a>
+
+## vci 类型与方向
+
+[查看规格](../spec/simd.md#api-tla-simd-vci)
+
+按 ISA 第 11.1 节，VCI 支持 s8、s16、s32、f16 和 f32。手册按高位到低位列出序列，TLA 按下标从 0 到 `N - 1` 读取。设置 `reverse=True` 时，下标 0 对应偏移 `N - 1`，最后一个下标对应偏移 0。硬件对起点所在共享寄存器编号的限制由后端寄存器分配处理。
+
+AscendNPU-IR `2492ceb4` 的 [AVE 定义](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/include/bishengir/Dialect/HIVMAVE/IR/HIVMAVEOps.td#L505)还允许 i64。[直接指令转换](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Conversion/HIVMAVEToAVEIntrin/HIVMAVEToAVEIntrin.cpp#L4513)支持上述五种类型，并将 `INCREASE` 和 `DECREASE` 分别编码为 0 和 1。[TLA 实现](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/language/tla/simd.py#L3392)按这五种类型开放接口。
+
+[五种类型的测试](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd/vci.py#L18) 在 Ascend950PR 上通过了 IR、编译和设备数值检查。每种类型均测试编译期和运行时起点的正序与倒序，共核对 7680 个结果。整数用例覆盖溢出回绕，浮点用例覆盖小数起点和相邻结果舍入到相同值的情况。规格示例生成一条倒序 float16 VCI，128 个结果与后续 128 个保护值都符合预期。
 
 <a name="simd-vlds"></a>
 
@@ -167,22 +178,36 @@ A6 需确认：具体产品对应的 target 枚举、CANN / 编译器版本，�
 
 结论：规格要求运行时标量与源向量 dtype 一致，不一致抛 TypeError，当前使用同型输入；将不同整数 dtype 改为拒绝需后续前端修改与回归，本次未修代码。
 
+<a name="simd-integer-conversion"></a>
+
+## SIMD 整数转换
+
+[vcvt](../spec/simd.md#api-tla-simd-vcvt) 根据源、目标类型选择整数窄化，支持 16 → 8、32 → 16、32 → 8 和 64 → 32。[vunpack](../spec/simd.md#api-tla-simd-vunpack) 负责扩展，新增 32 → 64。64 位向量用两个寄存器容纳 64 个元素。与 32 位互转时逐项对应，默认的 PART.EVEN 在这两条路径上不会丢弃奇数位置。
+
+AscendNPU-IR `2492ceb4` 的 [AVE 校验](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Dialect/HIVMAVE/IR/HIVMAVEOps.cpp#L583)要求 8 ↔ 32 使用 pp，其他整数转换使用 part。[8 位目标的降级](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Conversion/HIVMAVEToAVEIntrin/HIVMAVEToAVEIntrin.cpp#L3370)使用无符号目标指令。TLA 为饱和的 int8 结果先限制数值范围，非饱和窄化保留低位。[64 位模板](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Template/lib/RegBase/Vector/VecOpI64.cpp#L140)的部分转换忽略谓词。传入 mask 后，TLA 在 32 → 64 之前或 64 → 32 之后用 `vsel` 清零禁用位置。
+
+在 Ascend950PR 上，控制寄存器的 `CTRL[60]` 可能使指定 `sat=False` 的指令仍执行饱和转换。对 16 位和 32 位整数源，TLA 在非饱和窄化前先提取低位，避免修改整个 kernel 的控制状态。64 → 32 的库转换直接提取低位。
+
+开发版的 pp 参数接受 `"pp0"` 到 `"pp3"`。[PP 枚举](#simd-enum-parameters)与 [MERGING 目标绑定](#simd-mode-contract)仍在评审。vcvt 拒绝 MERGING。vunpack 接受该值，禁用位置仍填 0。需要保留旧目标时，请用结果宽度的谓词和 vsel 显式选择。
+
+在 Ascend950PR 上运行 [TA `150e7700` 整数转换测试](https://github.com/wzy1214/triton-ascend/blob/150e7700259ed167c0f5d8cac418f11b7d70dcfe/third_party/ascend/unittest/tla_ut/simd/integer_conversion.py#L82)，覆盖 36 组窄化和 4 组扩展。每组依次使用全真、部分启用和全假掩码，核对所有输出位置。窄化同时检查饱和与保留低位，扩展检查 int32 → int64、uint32 → uint64 各自的零扩展和符号扩展。
+
 <a name="simd-023"></a>
 
 ## SIMD-023 · tla.simd.vcvt
 
 [查看规格](../spec/simd.md#api-tla-simd-vcvt)
 
-类型对与属性表已写回规格，依据 TLA `0227cdebc794` 与配套 AscendNPU-IR `bd228faec3b5`。主要实现边界：
+以下记录限于 TLA `0227cdebc794` 与配套 AscendNPU-IR `bd228faec3b5` 等历史基线。开发版的整数窄化见[整数转换](#simd-integer-conversion)。
 
-- 不支持的类型对未统一在 TLA 前端拒绝。整数→整数直接抛 ValueError；同型浮点、float16↔bfloat16 等可能进入没有匹配的 AVE lowering。后续应按已公布白名单提前诊断，不应出现后端 fatal error。
+- 不支持的类型对未统一在 TLA 前端拒绝。旧版整数→整数直接抛 ValueError；同型浮点、float16↔bfloat16 等可能进入没有匹配的 AVE lowering。后续应按已公布白名单提前诊断，不应出现后端 fatal error。
 - round / sat / part 按类型对使用；例如 float16→int32 不传 sat，int32→float32 不传 part。ROUND 是 str 常量集合，参数名为 round；允许的组合已写入 [round 支持表](../spec/simd.md#api-tla-simd-vcvt-round)，模式含义见 [round 语义表](../spec/simd.md#api-tla-simd-vcvt-round-modes)。早期前端接受六个名称，不能据此推导每种指令都支持全部模式。sat 在上述基线中通过 bool 转换而非严格检查类型，非 bool 拒绝用例仍需前端补齐。
 - FP8↔float32 有转换分支，但四路槽位与 EVEN / ODD 的关系、mask 和各目标舍入未完成验收；暂不列设备正例。
 - 64 位路径走 [AVE 库转换](https://gitcode.com/Ascend/AscendNPU-IR/blob/bd228faec3b574ce116edb54ad8437355d630523/bishengir/lib/Conversion/HIVMAVEToStandard/HIVMAVEToStandard.cpp#L858)，不能仅凭直接 intrinsic 分支判定支持。[VecOpI64.cpp](https://gitcode.com/Ascend/AscendNPU-IR/blob/bd228faec3b574ce116edb54ad8437355d630523/bishengir/lib/Template/lib/RegBase/Vector/VecOpI64.cpp#L24) 的 int64→float32 和 float32→int64 包装未使用调用者 mask，后者固定 RS_ENABLE；ROUND.O 未见对应分支。TLA 按总位数计算的输出 lane 与库的 2×VL 表示也需对齐。uint64↔float32 同样有库函数，仍需独立核对精度、lane、mask 与饱和，暂不列设备正例。
 
 本次 round 表依据评审提供的 ISA 摘录：13.1.3 的 VCVTFI 与 13.4.3 的 VCVTIF 只列 R / A / F / C / Z；13.2.2.1 与 13.2.3 明确 O 仅用于 VCVTFF.f322f16。13.1.5、13.4.5、13.5.5 重复出现的 O 说明不构成相应指令的支持声明，尤其 VCVTII 的语法没有 `#rnd`。无 `#rnd` 的扩宽转换在表中标为不使用 round。该摘录未附完整版本号与目标清单，表中约束按此 ISA 范围解释。
 
-ISA 还列出了当前规格未开放的转换：VCVTFF 到 E4M3 / E5M2 只允许 R，到 HiF8 只允许 A / H；VCVTFF2 的 bf16→E2M1 / E1M2 允许 R / A / F / C / Z。TLA 的 ROUND 尚无 H，FP4 / FP8 / HiF8、64 位、float16↔bfloat16 和整数间转换仍须各自核对前端与 lowering，不能仅凭 ISA 声明加入当前支持表。
+ISA 还列出了当前规格未开放的转换：VCVTFF 到 E4M3 / E5M2 只允许 R，到 HiF8 只允许 A / H；VCVTFF2 的 bf16→E2M1 / E1M2 允许 R / A / F / C / Z。TLA 的 ROUND 尚无 H，FP4 / FP8 / HiF8、浮点与 64 位整数之间的转换及 float16↔bfloat16 仍须各自核对前端与 lowering，不能仅凭 ISA 声明加入当前支持表。
 
 实现核查补充基线为 TLA [`f3eafcdd4680`](https://github.com/wzy1214/triton-ascend/commit/f3eafcdd46802a6a4055c414dd22ea1c98056016)、AscendNPU-IR `2480c6489114` 与 CANN 9.3 B066。TLA [builder](https://github.com/wzy1214/triton-ascend/blob/f3eafcdd46802a6a4055c414dd22ea1c98056016/third_party/ascend/language/tla/cpp/tla_builder.cc#L1394) 按类型对传递或移除 rnd；AVE [verifier](https://gitcode.com/Ascend/AscendNPU-IR/blob/2480c6489114281e3dfad714e0dbb2a13a4b98d6/bishengir/lib/Dialect/HIVMAVE/IR/HIVMAVEOps.cpp#L814) 对浮点转整数未限制 round 值，[lowering](https://gitcode.com/Ascend/AscendNPU-IR/blob/2480c6489114281e3dfad714e0dbb2a13a4b98d6/bishengir/lib/Conversion/HIVMAVEToAVEIntrin/HIVMAVEToAVEIntrin.cpp#L3410) 将其传入 intrinsic。该 TLA 提交的[转换检查](https://github.com/wzy1214/triton-ascend/blob/f3eafcdd46802a6a4055c414dd22ea1c98056016/third_party/ascend/language/tla/simd_semantic.py#L393)已对 f32→i32、f16→i16 限制为五种模式；其余类型对与目标的前置诊断仍待补齐。
 
@@ -190,7 +215,7 @@ ISA 还列出了当前规格未开放的转换：VCVTFF 到 E4M3 / E5M2 只允�
 
 既有测试中，[vcvt.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt.py#L29) 与 [vcvt_mask.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt_mask.py#L38) 覆盖 int32↔float32 的部分 round / sat / mask，以及 float16↔float32 的 EVEN / ODD 与源 mask。2026-11-27 的已有验证在 Ascend950PR_9579、CANN B066、TA 日包 `b01d8533` / NPU-IR `2480c648` 上覆盖 TLA `f3eafcdd` 的前端改动：[vcvt_round_contract.py](https://github.com/wzy1214/triton-ascend/blob/f3eafcdd46802a6a4055c414dd22ea1c98056016/third_party/ascend/unittest/tla_ut/simd/vcvt_round_contract.py#L50) 的两个非法 O 诊断、f16→i16 / f32→i32 五模式及两种 sat 的普通有限值、f32→f16 O 的非中点数值均通过。O 数值用例仅检查 EVEN 有效槽位；其他类型对、目标、特殊值与完整 mask / sat 边界仍待补测。本次只核对文档、源码和既有验证记录，未重新执行编译或设备测试。
 
-结论：类型对及本次 ISA 范围内的 round 约束已写回规格；完整前置诊断、目标差异、FP8 / 64 位语义及各目标设备矩阵仍待完成。
+结论：类型对及本次 ISA 范围内的 round 约束已写回规格；完整前置诊断、目标差异、FP8 及浮点与 64 位整数互转的语义、各目标设备矩阵仍待完成。
 
 <a name="simd-032"></a>
 

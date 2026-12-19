@@ -529,28 +529,45 @@ def example(x_ub):
 
 ## tla.simd.vci
 
-签名：`tla.simd.vci(base)`
+签名为 `tla.simd.vci(base, dtype=tl.int32, reverse=False)`。
 
-返回：tla.vector。
+返回一个占满 2048 位寄存器的 `tla.vector`。元素数 `N` 等于 2048 除以 `dtype` 的位宽。从下标 0 开始，正序时第 `i` 项为 `base + i`，倒序时为 `base + (N - 1 - i)`。倒序将同一组值翻转，最后一项是 `base`。
 
-编译表示：ave.hir.vci。
+![float16 起点为 0.5 时，正序从 0.5 到 127.5，倒序从 127.5 到 0.5](images/simd/vci.svg)
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `base` | 序列的起始值 | 编译期 int / 标量 int32 tl.tensor | −2³¹ 至 2³¹−1 | 结果固定为 64 lane int32 递增序列。 | 必填 |
+| `base` | 序列起点 | 编译期数值或标量 `tl.tensor` | 整数类型使用范围内的整数，浮点类型使用整数或浮点数 | 运行时标量的类型须与 `dtype` 一致。布尔值不可用作起点。 | 必填 |
+| `dtype` | 元素类型 | 编译期 `tl.dtype` | 见下表 | 决定元素个数和数值格式。 | `tl.int32` |
+| `reverse` | 是否倒序 | 编译期 `bool` | `False` / `True` | 仅改变元素排列顺序。 | `False` |
 
-`base` 的编译期值不是 int 或不在 int32 范围时抛 ValueError；运行时值不是秩 0 int32 时抛 TypeError。若需无溢出的递增索引，调用方还需保证 `base ≤ 2147483584`，使最后一项 `base + 63` 不超出 int32；前端未额外检查这一上界。
+| `dtype` | VCI 指令类型 | 元素数 | 起点及结果 |
+| --- | --- | --- | --- |
+| `tl.int8` | s8 | 256 | 起点为 −128 至 127，结果按 8 位回绕 |
+| `tl.int16` | s16 | 128 | 起点为 −32768 至 32767，结果按 16 位回绕 |
+| `tl.int32` | s32 | 64 | 起点为 −2147483648 至 2147483647，结果按 32 位回绕 |
+| `tl.float16` | f16 | 128 | 起点与结果均使用 float16 |
+| `tl.float32` | f32 | 64 | 起点与结果均使用 float32 |
+
+整数起点本身必须在范围内，生成的后续元素允许溢出。例如 `vci(126, dtype=tl.int8)` 的前四项为 `126, 127, -128, -127`。浮点序列以目标精度表示，数值较大时相邻元素可能相同。
+
+编译时生成 `ave.hir.vci`，正序和倒序分别对应 `INCREASE` 和 `DECREASE`。
 
 **调用示例**
 
+以下示例将 127.5 到 0.5 的倒序索引写入 GM 中连续的 128 个 `float16` 元素。
+
 ```python
 @tla.jit
-def example():
+def example(out):
+    buf = tla.alloc((128, ), tl.float16, space="ub")
     with tla.scope.simd():
-        indices = tla.simd.vci(0)
+        indices = tla.simd.vci(0.5, dtype=tl.float16, reverse=True)
+        tla.simd.vsts(buf[0], indices, dist="NORM_B16")
+    tla.store_ub_to_gm(buf, tla.view(out, (128, )))
 ```
 
-仓库测试：[tla_ut/simd/pand.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/pand.py#L38)。
+配套开发版本的测试覆盖[逐元素结果与编译表示](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd/vci.py#L18)和[非法参数](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd_frontend_contract.py#L634)。
 
 <a name="api-tla-simd-vcmax"></a>
 
@@ -683,23 +700,37 @@ def example(a_ub):
 
 ## tla.simd.vcvt
 
-签名：`tla.simd.vcvt(src, target_dtype, mask=None, round=tla.simd.ROUND.R, sat=True, part=tla.simd.PART.EVEN, mode=tla.simd.MODE.ZEROING)`
+签名为 `tla.simd.vcvt(src, target_dtype, mask=None, round=tla.simd.ROUND.R, sat=True, part=tla.simd.PART.EVEN, mode=tla.simd.MODE.ZEROING, pp="pp0")`。
 
-返回：转换后的 tla.vector；8 位、16 位、32 位结果分别包含 256、128、64 个元素。
-
-编译表示：ave.hir.vtruncf / ave.hir.vextf / ave.hir.vsitofp / ave.hir.vuitofp / ave.hir.vfptosi / ave.hir.vfptoui（按源、目标类型选择其一）。
+返回目标类型的 `tla.vector`。8 位、16 位和 32 位结果分别含 256、128 和 64 个元素。整数窄化生成 `ave.hir.vtrunci`。涉及浮点的转换按类型生成 `ave.hir.vtruncf`、`ave.hir.vextf`、`ave.hir.vsitofp`、`ave.hir.vuitofp`、`ave.hir.vfptosi` 或 `ave.hir.vfptoui`。
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `src` | 源数据 | tla.vector | 数据类型：<br>B8：int8 / uint8<br>B16：int16 / float16 / bfloat16<br>B32：int32 / float32<br>B64：不支持 | 使用满寄存器；源、目标类型须符合下表。 | 必填 |
-| `target_dtype` | 目标元素类型 | 编译期 tl.dtype | 数据类型：<br>B8：int8 / uint8<br>B16：int16 / float16 / bfloat16<br>B32：int32 / float32<br>B64：不支持 | 不接受字符串；不支持整数之间的转换。 | 必填 |
-| `mask` | 选择参与转换的源元素 | tla.vector / None | 数据类型：<br>B1：int1<br>元素个数：与 `src` 相同 | None 表示全部参与；类型或元素个数不符时报错。 | None |
-| `round` | 舍入方式 | 编译期 tla.simd.ROUND 枚举 | 按源、目标类型查阅 [round 支持表](#api-tla-simd-vcvt-round) | 各模式含义见 [round 语义表](#api-tla-simd-vcvt-round-modes)；ROUND.O 仅适用于本表的 float32 → float16。 | ROUND.R |
-| `sat` | 是否启用饱和转换 | 编译期 bool | False / True | True 将超出范围的有限值限制在目标类型范围内；仅对下表标注 sat 的转换生效。 | True |
-| `part` | 选择偶数或奇数位置 | 编译期 tla.simd.PART 枚举 | PART.EVEN / PART.ODD | 仅对下表标注 part 的转换生效。 | PART.EVEN |
-| `mode` | 未写入位置的处理方式 | 编译期 tla.simd.MODE 枚举 | MODE.ZEROING / MODE.MERGING | ZEROING：未写入位置填 0；MERGING：保留目标向量对应位置的原值，目标须已初始化。 | MODE.ZEROING |
+| `src` | 源数据 | tla.vector | B8 为 int8 / uint8<br>B16 为 int16 / uint16 / float16 / bfloat16<br>B32 为 int32 / uint32 / float32<br>B64 为 int64 / uint64 | 使用满宽向量。按下表选择类型对。 | 必填 |
+| `target_dtype` | 目标元素类型 | 编译期 tl.dtype | B8 为 int8 / uint8<br>B16 为 int16 / uint16 / float16 / bfloat16<br>B32 为 int32 / uint32 / float32 | 整数扩展使用 [vunpack](#api-tla-simd-vunpack)。 | 必填 |
+| `mask` | 选择参与转换的源元素 | tla.vector / None | 元素类型为 int1，元素数与 `src` 相同 | None 表示全部参与。 | None |
+| `round` | 舍入方式 | 编译期 tla.simd.ROUND | [round 支持表](#api-tla-simd-vcvt-round) | 整数窄化只接受默认值，不执行舍入。 | ROUND.R |
+| `sat` | 是否启用饱和转换 | 编译期 bool | False / True | 整数窄化时 True 限制到目标范围，False 保留低位。浮点转换见下表。 | True |
+| `part` | 选择偶数或奇数位置 | 编译期 tla.simd.PART | PART.EVEN / PART.ODD | 仅用于下表标注 part 的转换。 | PART.EVEN |
+| `mode` | 未写入位置的处理方式 | 编译期 tla.simd.MODE | MODE.ZEROING | 未写入位置填 0。当前前端拒绝 MODE.MERGING。 | MODE.ZEROING |
+| `pp` | 选择每四个结果位置中的一个 | 编译期字符串 | `"pp0"` / `"pp1"` / `"pp2"` / `"pp3"` | 仅整数 32 → 8 可选择非默认值。 | `"pp0"` |
 
-支持的类型对如下；未列出的组合不支持，未生效的参数保持默认值。
+**整数窄化**
+
+下表中 `i` 是从 0 开始的源下标。源和目标的有符号性可以独立选择。未用到的选择参数须保留默认值。详见[开发版本与验证范围](../tracking/simd.md#simd-integer-conversion)。
+
+| 源类型及元素数 | 目标类型及元素数 | 选择参数 | `mask[i]` 为真时写入的结果下标 |
+| --- | --- | --- | --- |
+| int16 / uint16 × 128 | int8 / uint8 × 256 | part | EVEN 写 `2*i`，ODD 写 `2*i+1` |
+| int32 / uint32 × 64 | int16 / uint16 × 128 | part | EVEN 写 `2*i`，ODD 写 `2*i+1` |
+| int32 / uint32 × 64 | int8 / uint8 × 256 | pp | `"pp0"` 至 `"pp3"` 分别写 `4*i` 至 `4*i+3` |
+| int64 / uint64 × 64 | int32 / uint32 × 64 | 均为默认值 | 按原顺序写 `i` |
+
+`mask[i]` 为假时，对应的结果位置填 0。其余未选中的位置也填 0。例如将 `int32` 的 `300` 转为 `int8`，默认得到 `127`，指定 `sat=False` 后得到 `44`。图中的前两个源元素为 `300` 和 `-1`。指定 `sat=False, pp="pp2"` 后，下标 2 和 6 分别得到 `44` 和 `-1`。
+
+**涉及浮点的转换**
+
+支持以下类型对，表中未列出的参数保持默认值。
 
 | 源类型 | 目标类型 | 生效参数 |
 | --- | --- | --- |
@@ -759,27 +790,36 @@ def example(a_ub):
 
 O 的“奇”指保留尾数的最低有效位为 1，不是“取最近值，中点取奇”。例如 `float32 → float16` 时，`1 + 2^-12` 在 O 模式下得到 `1 + 2^-10`，在 R 模式下得到 `1`；精确可表示的 `1` 在两种模式下都保持 `1`。舍入模式 `#rnd=#o` 与槽位选择 `#part=#o`（`PART.ODD`）是两个不同参数。
 
-uint8 ↔ float16 的元素位置仍待确认；FP8、64 位转换暂不列入支持范围，见 [SIMD-023](../tracking/simd.md#simd-023)。
+uint8 ↔ float16 的元素位置仍待确认。涉及 FP8 或 64 位整数的浮点转换暂不列入支持范围，见 [SIMD-023](../tracking/simd.md#simd-023)。
 
 float16 → float32 时，EVEN / ODD 分别读取源的偶数 / 奇数位置；float32 → float16 时，分别写入结果的偶数 / 奇数位置。mask 对应源元素，未写入的结果位置按 mode 处理。
 
 浮点转整数先舍入，再按 sat 决定是否饱和；sat=False 不保证溢出回绕。浮点特殊值按目标指令处理，整数转浮点和浮点缩窄可能丢失精度。
 
-![vcvt 在 float32 与 float16 间转换时的奇偶位置和源 mask 对应关系](images/simd/vcvt.svg)
+![vcvt 的源 mask、浮点转换的奇偶位置及 int32 转 int8 时 pp2 的写入位置](images/simd/vcvt.svg)
 
 **调用示例**
 
-a_ub 为连续 64 个 int32 元素；本例使用默认 ROUND.R。
+输入 x 指向连续的 64 个 int32 元素，输出 f 和 b 分别容纳 64 个 float32 和 256 个 int8 元素。
 
 ```python
 @tla.jit
-def example(a_ub):
+def example(x, f, b):
+    a_ub = tla.alloc((64, ), tl.int32, space="ub")
+    f_ub = tla.alloc((64, ), tl.float32, space="ub")
+    b_ub = tla.alloc((256, ), tl.int8, space="ub")
+    tla.load_gm_to_ub(tla.view(x, (64, )), a_ub)
     with tla.scope.simd():
         a = tla.simd.vlds(a_ub[0])
-        result = tla.simd.vcvt(a, tl.float32, round=tla.simd.ROUND.R)
+        floats = tla.simd.vcvt(a, tl.float32, round=tla.simd.ROUND.R)
+        low_bytes = tla.simd.vcvt(a, tl.int8, sat=False, pp="pp2")
+        tla.simd.vsts(f_ub[0], floats, dist="NORM_B32")
+        tla.simd.vsts(b_ub[0], low_bytes, dist="NORM_B8")
+    tla.store_ub_to_gm(f_ub, tla.view(f, (64, )))
+    tla.store_ub_to_gm(b_ub, tla.view(b, (256, )))
 ```
 
-仓库测试：[vcvt.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt.py#L29)、[vcvt_mask.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt_mask.py#L38)。
+仓库测试：[vcvt.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt.py#L29)、[vcvt_mask.py](https://github.com/triton-lang/triton-ascend/blob/0227cdebc7940f38cbe67007110a44fe2434ec94/third_party/ascend/unittest/tla_ut/simd/vcvt_mask.py#L38)、[整数转换专项测试](https://github.com/wzy1214/triton-ascend/blob/150e7700259ed167c0f5d8cac418f11b7d70dcfe/third_party/ascend/unittest/tla_ut/simd/integer_conversion.py#L82)。
 
 <a name="api-tla-simd-vdintlv"></a>
 
@@ -2531,35 +2571,53 @@ def example(out_ub):
 
 ## tla.simd.vunpack
 
-签名：`tla.simd.vunpack(src, target_dtype, mask=None, part=tla.simd.PART.EVEN, pp=tla.simd.PP.PP0, signed=False, mode=tla.simd.MODE.ZEROING)`
+签名为 `tla.simd.vunpack(src, target_dtype, mask=None, part=tla.simd.PART.EVEN, pp="pp0", signed=False, mode=tla.simd.MODE.ZEROING)`。
 
-返回：tla.vector。
-
-编译表示：ave.hir.pge / ave.hir.vextsi / ave.hir.vextui / ave.hir.vsel。
+从源向量选取整数，扩展到目标位宽，返回 `tla.vector`。默认零扩展，对应 `ave.hir.vextui`。指定 `signed=True` 时做符号扩展，对应 `ave.hir.vextsi`。整数窄化使用 [vcvt](#api-tla-simd-vcvt)。
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `src` | 源数据 | tla.vector | 数据类型：<br>B8：int8 / uint8<br>B16：int16 / uint16<br>B32：不支持<br>B64：不支持 | 满寄存器 8→16、8→32 或 16→32，mask 对应输出 lanes。2 倍扩展用 part，4 倍扩展用 pp。 | 必填 |
-| `target_dtype` | 目标元素类型 | 编译期 tl.dtype | 数据类型：<br>B8：不支持<br>B16：int16 / uint16<br>B32：int32 / uint32<br>B64：不支持 | 满寄存器 8→16、8→32 或 16→32，mask 对应输出 lanes。2 倍扩展用 part，4 倍扩展用 pp。 | 必填 |
-| `mask` | 控制各 lane 是否启用的谓词 | tla.vector / None | 数据类型：<br>B1：int1<br>元素个数：与返回向量相同 | None 生成全真 mask。按输出 lane 匹配。 | None |
-| `part` | 选择偶数或奇数槽位 | 编译期 tla.simd.PART 枚举 | PART.EVEN / PART.ODD | 仅接受上述 PART 枚举成员。按转换或 packing 的槽位规则解释。 | PART.EVEN |
-| `pp` | 选择四路布局中的槽位 | 编译期 tla.simd.PP 枚举 | PP.PP0 / PP.PP1 / PP.PP2 / PP.PP3 | 仅接受 PP 枚举成员；用于 4 倍扩展，四个成员分别选择源位置 4i、4i+1、4i+2、4i+3。 | PP.PP0 |
-| `signed` | 是否按有符号值扩展 | 编译期 bool | False / True | True 符号扩展，False 零扩展。 | False |
-| `mode` | 未写入位置的处理方式 | 编译期 tla.simd.MODE 枚举 | MODE.ZEROING / MODE.MERGING | ZEROING：未写入位置填 0；MERGING：保留目标向量对应位置的原值，目标须已初始化。 | MODE.ZEROING |
+| `src` | 源数据 | tla.vector | B8 为 int8 / uint8<br>B16 为 int16 / uint16<br>B32 为 int32 / uint32 | 使用下表所列的满宽向量。 | 必填 |
+| `target_dtype` | 目标元素类型 | 编译期 tl.dtype | B16 为 int16 / uint16<br>B32 为 int32 / uint32<br>B64 为 int64 / uint64 | 按下表选择类型对。 | 必填 |
+| `mask` | 选择启用的结果位置 | tla.vector / None | 元素类型为 int1，元素数与返回向量相同 | None 表示全部启用。 | None |
+| `part` | 选择偶数或奇数槽位 | 编译期 tla.simd.PART | PART.EVEN / PART.ODD | 仅 8 → 16 和 16 → 32 可选 ODD。 | PART.EVEN |
+| `pp` | 选择每四个源位置中的一个 | 编译期字符串 | `"pp0"` / `"pp1"` / `"pp2"` / `"pp3"` | 仅 8 → 32 可选择非默认值。 | `"pp0"` |
+| `signed` | 扩展方式 | 编译期 bool | False / True | True 复制源元素的最高位，False 在高位补零。独立于源和目标 dtype 的有符号性。 | False |
+| `mode` | 未启用位置的处理方式 | 编译期 tla.simd.MODE | MODE.ZEROING / MODE.MERGING | 两种取值都将未启用位置填 0。保留旧值需使用与结果等长的谓词和 [vsel](#api-tla-simd-vsel)。 | MODE.ZEROING |
+
+下表中 `i` 是从 0 开始的结果下标。`mask[i]` 为假时，结果 `i` 为 0。未用到的选择参数须保留默认值。详见[开发版本与验证范围](../tracking/simd.md#simd-integer-conversion)。
+
+| 源类型及元素数 | 目标类型及元素数 | 选择参数 | `mask[i]` 为真时读取的源下标 |
+| --- | --- | --- | --- |
+| int8 / uint8 × 256 | int16 / uint16 × 128 | part | EVEN 读 `2*i`，ODD 读 `2*i+1` |
+| int16 / uint16 × 128 | int32 / uint32 × 64 | part | EVEN 读 `2*i`，ODD 读 `2*i+1` |
+| int8 / uint8 × 256 | int32 / uint32 × 64 | pp | `"pp0"` 至 `"pp3"` 分别读 `4*i` 至 `4*i+3` |
+| int32 / uint32 × 64 | int64 / uint64 × 64 | 均为默认值 | 按原顺序读 `i` |
+
+![vunpack 对同一组 int32 输入做零扩展和符号扩展，输出 mask 禁用下标 1](images/simd/vunpack.svg)
 
 **调用示例**
 
-输入为各含 128 个 int16 元素的连续 UB 缓冲区。
+输入 x 指向连续的 64 个 int32 元素，输出 out 含两行，每行 64 个 int64 元素。每次转换的结果占用两个向量寄存器。若输入为 `-1`，零扩展得到 `4294967295`，符号扩展得到 `-1`。
 
 ```python
 @tla.jit
-def example(a_ub):
+def example(x, out):
+    a_ub = tla.alloc((64, ), tl.int32, space="ub")
+    out_ub = tla.alloc((2, 64), tl.int64, space="ub")
+    tla.load_gm_to_ub(tla.view(x, (64, )), a_ub)
     with tla.scope.simd():
         a = tla.simd.vlds(a_ub[0])
-        result = tla.simd.vunpack(a, tl.int32)
+        zero_extended = tla.simd.vunpack(a, tl.int64)
+        sign_extended = tla.simd.vunpack(a, tl.int64, signed=True)
+        tla.simd.vsts(out_ub[0, 0], zero_extended, dist="NORM_B64")
+        tla.simd.vsts(out_ub[1, 0], sign_extended, dist="NORM_B64")
+    tla.store_ub_to_gm(out_ub, tla.view(out, (2, 64)))
 ```
 
-仓库测试：[tla_ut/simd/vunpack.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/vunpack.py#L49)。
+[完整示例](https://github.com/wzy1214/triton-ascend/blob/150e7700259ed167c0f5d8cac418f11b7d70dcfe/docs/zh/examples/tla/simd_integer_convert.py#L5) 使用 vci 生成索引，依次调用 vunpack 和 vcvt，最后写回全局内存。
+
+仓库测试：[tla_ut/simd/vunpack.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/vunpack.py#L49)、[整数转换专项测试](https://github.com/wzy1214/triton-ascend/blob/150e7700259ed167c0f5d8cac418f11b7d70dcfe/third_party/ascend/unittest/tla_ut/simd/integer_conversion.py#L82)。
 
 <a name="api-tla-simd-vgatherb"></a>
 
