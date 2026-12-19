@@ -53,11 +53,15 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 
 <a name="simd-vci"></a>
 
-## vci 递增索引
+## vci 类型与方向
 
-[TA main-dev 66ae83b4](https://github.com/triton-lang/triton-ascend/blob/66ae83b4819eae89225c910d1be961580724fa9c/third_party/ascend/language/tla/simd.py#L3317) 只提供 64 个 int32 索引。[配套开发版本 1fc8ff31](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/language/tla/simd.py#L3318) 增加可选的 `dtype`，允许直接生成 128 个 int16 索引。
+[查看规格](../spec/simd.md#api-tla-simd-vci)
 
-使用 [AscendNPU-IR 2492ceb4](https://gitcode.com/Ascend/AscendNPU-IR/tree/2492ceb41fcf77b9749c0ed3be974732034225f0) 在 Ascend950PR 上运行[专用测试](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd/vci.py#L36)。常量与运行时起点的两种宽度共 1920 个元素均与 CPU 参考一致，覆盖负起点和有符号整数回绕。详见 [vci 规格](../spec/simd.md#api-tla-simd-vci)。
+按 ISA 第 11.1 节，VCI 支持 s8、s16、s32、f16 和 f32。手册按高位到低位列出序列，TLA 按下标从 0 到 `N - 1` 读取。设置 `reverse=True` 时，下标 0 对应偏移 `N - 1`，最后一个下标对应偏移 0。硬件对起点所在共享寄存器编号的限制由后端寄存器分配处理。
+
+AscendNPU-IR `2492ceb4` 的 [AVE 定义](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/include/bishengir/Dialect/HIVMAVE/IR/HIVMAVEOps.td#L505)还允许 i64。[直接指令转换](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Conversion/HIVMAVEToAVEIntrin/HIVMAVEToAVEIntrin.cpp#L4513)支持上述五种类型，并将 `INCREASE` 和 `DECREASE` 分别编码为 0 和 1。[TLA 实现](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/language/tla/simd.py#L3392)按这五种类型开放接口。
+
+[五种类型的测试](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd/vci.py#L18) 在 Ascend950PR 上通过了 IR、编译和设备数值检查。每种类型均测试编译期和运行时起点的正序与倒序，共核对 7680 个结果。整数用例覆盖溢出回绕，浮点用例覆盖小数起点和相邻结果舍入到相同值的情况。规格示例生成一条倒序 float16 VCI，128 个结果与后续 128 个保护值都符合预期。
 
 <a name="simd-vlds"></a>
 

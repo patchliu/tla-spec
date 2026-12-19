@@ -1,58 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="388" viewBox="0 0 1120 388" role="img" aria-labelledby="title desc">
-  <title id="title">tla.simd.vci 递增索引</title>
-  <desc id="desc">起始值为 10。int32 生成 64 个元素，从 10 到 73。int16 生成 128 个元素，从 10 到 137。格内是实际值，上方是位置编号。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="388" viewBox="0 0 1280 388" role="img" aria-labelledby="title desc">
+  <title id="title">tla.simd.vci 生成正序和倒序索引</title>
+  <desc id="desc">float16 起点为 0.5，每组有 128 个值。图中显示前四项和后四项，中间省略。正序从 0.5 到 127.5，倒序从 127.5 到 0.5。</desc>
   <style>
     text { font-family: Arial, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; font-size: 26px; text-anchor: middle; fill: #191919; }
     .value { fill: white; }
     .index { font-size: 18px; }
     .note { font-size: 20px; }
+    .element { fill: white; font-size: 19px; }
   </style>
-  <rect width="1120" height="388" fill="white"/>
-  <rect x="472" y="18" width="176" height="52" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
-  <text x="560" y="53" class="value">base = 10</text>
-  <path d="M560 71V94 M288 142V94H832V142" fill="none" stroke="#582877" stroke-width="4"/>
-  <path d="M277 135H299L288 152Z M821 135H843L832 152Z" fill="#582877"/>
-  <g id="int32" transform="translate(48 0)">
-    <text x="240" y="182">tl.int32（默认）</text>
-    <text x="30" y="217" class="index">0</text>
-    <text x="90" y="217" class="index">1</text>
-    <text x="150" y="217" class="index">2</text>
-    <text x="210" y="217" class="index">3</text>
-    <text x="330" y="217" class="index">61</text>
-    <text x="390" y="217" class="index">62</text>
-    <text x="450" y="217" class="index">63</text>
-    <path d="M0 226H480V284H0Z M60 226V284 M120 226V284 M180 226V284 M240 226V284 M300 226V284 M360 226V284 M420 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
-    <text x="30" y="264" class="value">10</text>
-    <text x="90" y="264" class="value">11</text>
-    <text x="150" y="264" class="value">12</text>
-    <text x="210" y="264" class="value">13</text>
-    <text x="270" y="264" class="value">…</text>
-    <text x="330" y="264" class="value">71</text>
-    <text x="390" y="264" class="value">72</text>
-    <text x="450" y="264" class="value">73</text>
-    <path d="M0 293V303H480V293" stroke="#191919" stroke-width="2" fill="none"/>
-    <text x="240" y="330" class="note">64 个元素</text>
+  <rect width="1280" height="388" fill="white"/>
+  <rect x="414" y="18" width="452" height="52" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="640" y="53" class="value">base = 0.5, dtype = tl.float16</text>
+  <path d="M640 71V94 M328 142V94H952V142" fill="none" stroke="#582877" stroke-width="4"/>
+  <path d="M317 135H339L328 152Z M941 135H963L952 152Z" fill="#582877"/>
+  <g id="increase" transform="translate(40 0)">
+    <text x="288" y="182">reverse = False</text>
+    <text x="32" y="217" class="index">0</text>
+    <text x="96" y="217" class="index">1</text>
+    <text x="160" y="217" class="index">2</text>
+    <text x="224" y="217" class="index">3</text>
+    <text x="352" y="217" class="index">124</text>
+    <text x="416" y="217" class="index">125</text>
+    <text x="480" y="217" class="index">126</text>
+    <text x="544" y="217" class="index">127</text>
+    <path d="M0 226H576V284H0Z M64 226V284 M128 226V284 M192 226V284 M256 226V284 M320 226V284 M384 226V284 M448 226V284 M512 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="32" y="263" class="element">0.5</text>
+    <text x="96" y="263" class="element">1.5</text>
+    <text x="160" y="263" class="element">2.5</text>
+    <text x="224" y="263" class="element">3.5</text>
+    <text x="288" y="263" class="element">…</text>
+    <text x="352" y="263" class="element">124.5</text>
+    <text x="416" y="263" class="element">125.5</text>
+    <text x="480" y="263" class="element">126.5</text>
+    <text x="544" y="263" class="element">127.5</text>
+    <path d="M0 293V303H576V293" stroke="#191919" stroke-width="2" fill="none"/>
+    <text x="288" y="331" class="note">base + i</text>
   </g>
-  <g id="int16" transform="translate(592 0)">
-    <text x="240" y="182">tl.int16</text>
-    <text x="30" y="217" class="index">0</text>
-    <text x="90" y="217" class="index">1</text>
-    <text x="150" y="217" class="index">2</text>
-    <text x="210" y="217" class="index">3</text>
-    <text x="330" y="217" class="index">125</text>
-    <text x="390" y="217" class="index">126</text>
-    <text x="450" y="217" class="index">127</text>
-    <path d="M0 226H480V284H0Z M60 226V284 M120 226V284 M180 226V284 M240 226V284 M300 226V284 M360 226V284 M420 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
-    <text x="30" y="264" class="value">10</text>
-    <text x="90" y="264" class="value">11</text>
-    <text x="150" y="264" class="value">12</text>
-    <text x="210" y="264" class="value">13</text>
-    <text x="270" y="264" class="value">…</text>
-    <text x="330" y="264" class="value">135</text>
-    <text x="390" y="264" class="value">136</text>
-    <text x="450" y="264" class="value">137</text>
-    <path d="M0 293V303H480V293" stroke="#191919" stroke-width="2" fill="none"/>
-    <text x="240" y="330" class="note">128 个元素</text>
+  <g id="decrease" transform="translate(664 0)">
+    <text x="288" y="182">reverse = True</text>
+    <text x="32" y="217" class="index">0</text>
+    <text x="96" y="217" class="index">1</text>
+    <text x="160" y="217" class="index">2</text>
+    <text x="224" y="217" class="index">3</text>
+    <text x="352" y="217" class="index">124</text>
+    <text x="416" y="217" class="index">125</text>
+    <text x="480" y="217" class="index">126</text>
+    <text x="544" y="217" class="index">127</text>
+    <path d="M0 226H576V284H0Z M64 226V284 M128 226V284 M192 226V284 M256 226V284 M320 226V284 M384 226V284 M448 226V284 M512 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="32" y="263" class="element">127.5</text>
+    <text x="96" y="263" class="element">126.5</text>
+    <text x="160" y="263" class="element">125.5</text>
+    <text x="224" y="263" class="element">124.5</text>
+    <text x="288" y="263" class="element">…</text>
+    <text x="352" y="263" class="element">3.5</text>
+    <text x="416" y="263" class="element">2.5</text>
+    <text x="480" y="263" class="element">1.5</text>
+    <text x="544" y="263" class="element">0.5</text>
+    <path d="M0 293V303H576V293" stroke="#191919" stroke-width="2" fill="none"/>
+    <text x="288" y="331" class="note">base + (127 − i)</text>
   </g>
-  <text x="560" y="372" class="note">tla.simd.vci  ·  格上方为位置 i，格内为实际值 base + i。</text>
+  <text x="640" y="372" class="note">tla.simd.vci 生成 128 个 float16 元素，格上方为下标 i，格内为实际值。</text>
 </svg>

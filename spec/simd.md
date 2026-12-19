@@ -529,38 +529,45 @@ def example(x_ub):
 
 ## tla.simd.vci
 
-签名：`tla.simd.vci(base, dtype=tl.int32)`
+签名为 `tla.simd.vci(base, dtype=tl.int32, reverse=False)`。
 
-返回一个 `tla.vector`，第 `i` 个位置的值为 `base + i`，从位置 0 开始计数。省略 `dtype` 时生成 64 个 `int32` 索引。传入 `tl.int16` 时生成 128 个 `int16` 索引。两种结果都占一个 2048 位寄存器。
+返回一个占满 2048 位寄存器的 `tla.vector`。元素数 `N` 等于 2048 除以 `dtype` 的位宽。从下标 0 开始，正序时第 `i` 项为 `base + i`，倒序时为 `base + (N - 1 - i)`。倒序将同一组值翻转，最后一项是 `base`。
 
-![从 10 开始生成两种宽度的递增索引](images/simd/vci.svg)
+![float16 起点为 0.5 时，正序从 0.5 到 127.5，倒序从 127.5 到 0.5](images/simd/vci.svg)
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `base` | 第一个索引 | 编译期 `int` 或标量 `tl.tensor` | `int16` 为 −32768 至 32767，`int32` 为 −2147483648 至 2147483647 | 运行时标量的类型必须与 `dtype` 相同 | 必填 |
-| `dtype` | 索引元素类型 | 编译期 `tl.dtype` | `tl.int16`、`tl.int32` | 元素数量由类型决定 | `tl.int32` |
+| `base` | 序列起点 | 编译期数值或标量 `tl.tensor` | 整数类型使用范围内的整数，浮点类型使用整数或浮点数 | 运行时标量的类型须与 `dtype` 一致。布尔值不可用作起点。 | 必填 |
+| `dtype` | 元素类型 | 编译期 `tl.dtype` | 见下表 | 决定元素个数和数值格式。 | `tl.int32` |
+| `reverse` | 是否倒序 | 编译期 `bool` | `False` / `True` | 仅改变元素排列顺序。 | `False` |
 
-前端检查起点是否能用 `dtype` 表示。传入不支持的 `dtype`、越界常量、布尔值或浮点常量会抛出 `ValueError`。运行时传入非标量张量或类型不匹配的标量会抛出 `TypeError`。
+| `dtype` | VCI 指令类型 | 元素数 | 起点及结果 |
+| --- | --- | --- | --- |
+| `tl.int8` | s8 | 256 | 起点为 −128 至 127，结果按 8 位回绕 |
+| `tl.int16` | s16 | 128 | 起点为 −32768 至 32767，结果按 16 位回绕 |
+| `tl.int32` | s32 | 64 | 起点为 −2147483648 至 2147483647，结果按 32 位回绕 |
+| `tl.float16` | f16 | 128 | 起点与结果均使用 float16 |
+| `tl.float32` | f32 | 64 | 起点与结果均使用 float32 |
 
-后续元素按所选位宽回绕。例如 `vci(32767, dtype=tl.int16)` 的前两项为 `32767, -32768`。若需要整段索引连续递增，`int16` 的起点最大为 `32640`，`int32` 的起点最大为 `2147483584`。
+整数起点本身必须在范围内，生成的后续元素允许溢出。例如 `vci(126, dtype=tl.int8)` 的前四项为 `126, 127, -128, -127`。浮点序列以目标精度表示，数值较大时相邻元素可能相同。
 
-编译时生成 `ave.hir.vci`，方向为 `INCREASE`，结果类型为 `vector<128xi16>` 或 `vector<64xi32>`。
+编译时生成 `ave.hir.vci`，正序和倒序分别对应 `INCREASE` 和 `DECREASE`。
 
 **调用示例**
 
-以下示例将 0 到 127 写入 GM 中连续的 128 个 `int16` 元素。
+以下示例将 127.5 到 0.5 的倒序索引写入 GM 中连续的 128 个 `float16` 元素。
 
 ```python
 @tla.jit
 def example(out):
-    buf = tla.alloc((128, ), tl.int16, space="ub")
+    buf = tla.alloc((128, ), tl.float16, space="ub")
     with tla.scope.simd():
-        indices = tla.simd.vci(0, dtype=tl.int16)
+        indices = tla.simd.vci(0.5, dtype=tl.float16, reverse=True)
         tla.simd.vsts(buf[0], indices, dist="NORM_B16")
     tla.store_ub_to_gm(buf, tla.view(out, (128, )))
 ```
 
-配套开发版本的测试覆盖[逐元素结果与编译表示](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd/vci.py#L11)和[非法参数](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd_frontend_contract.py#L622)。
+配套开发版本的测试覆盖[逐元素结果与编译表示](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd/vci.py#L18)和[非法参数](https://github.com/wzy1214/triton-ascend/blob/ec2d82139528da7f291a76ff1264ffaf9ec0670e/third_party/ascend/unittest/tla_ut/simd_frontend_contract.py#L634)。
 
 <a name="api-tla-simd-vcmax"></a>
 
