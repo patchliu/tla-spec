@@ -44,13 +44,20 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 | --- | --- |
 | pset | 固定图样统一使用 pset。旧前端 pset(64) 生成 32 个谓词元素，B64 数据向量却有 64 个；64 元素全真谓词使用 pset(32, PAT.ALL)。需直接验证谓词长度和 true/false 分布，并补充 M3 / M4 的目标语义。 |
 | vcmp / vcmps | 保留现有 EQ / LT 默认值；“修改默认”的评审未给出目标值，待确认。补浮点特殊值与无符号比较边界。 |
-| vci | 现有引用主要作为其他测试的辅助操作；需直接验证递增序列。 |
 | vcmax / vcmin | add_cmp.py 只核对 lane 0；目标绑定及未写入位置保留原值尚无对应测试。 |
 | vmin / vmuls | 已改为公共专用测试；vmin.py 的 MERGING 参考值仍为补零，需先补齐目标绑定，再验证保留目标旧值。vmuls 的 float32 用例不能覆盖 B64 常量和标量拒绝规则。 |
 | vaddc / vsubc / vaddcs / vsubcs | 保留当前长度差异：vaddc 至多 64 元素，后三者要求满 64 元素；统一限制前先确认短向量需求。 |
 | vabs / vdiv | 最小负整数的绝对值、整数除零及最小负数除以 −1 的结果需按目标确认，不新增饱和或异常承诺。 |
 | vscatter | 仅补充写入及同步责任；readonly 声明、别名和写后重读问题继续跟踪，不能凭补屏障就认定修复。 |
 | vselr / dhistv2 / chistv2 | vselr 保留现有 uint16 范围；扩展类型和三者的最终主线入口、公开测试仍需确认。 |
+
+<a name="simd-vci"></a>
+
+## vci 递增索引
+
+[TA main-dev 66ae83b4](https://github.com/triton-lang/triton-ascend/blob/66ae83b4819eae89225c910d1be961580724fa9c/third_party/ascend/language/tla/simd.py#L3317) 只提供 64 个 int32 索引。[配套开发版本 1fc8ff31](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/language/tla/simd.py#L3318) 增加可选的 `dtype`，允许直接生成 128 个 int16 索引。
+
+使用 [AscendNPU-IR 2492ceb4](https://gitcode.com/Ascend/AscendNPU-IR/tree/2492ceb41fcf77b9749c0ed3be974732034225f0) 在 Ascend950PR 上运行[专用测试](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd/vci.py#L36)。常量与运行时起点的两种宽度共 1920 个元素均与 CPU 参考一致，覆盖负起点和有符号整数回绕。详见 [vci 规格](../spec/simd.md#api-tla-simd-vci)。
 
 <a name="simd-vlds"></a>
 

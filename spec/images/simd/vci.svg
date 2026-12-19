@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="388" viewBox="0 0 1120 388" role="img" aria-labelledby="title desc">
+  <title id="title">tla.simd.vci 递增索引</title>
+  <desc id="desc">起始值为 10。int32 生成 64 个元素，从 10 到 73。int16 生成 128 个元素，从 10 到 137。格内是实际值，上方是位置编号。</desc>
+  <style>
+    text { font-family: Arial, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; font-size: 26px; text-anchor: middle; fill: #191919; }
+    .value { fill: white; }
+    .index { font-size: 18px; }
+    .note { font-size: 20px; }
+  </style>
+  <rect width="1120" height="388" fill="white"/>
+  <rect x="472" y="18" width="176" height="52" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="560" y="53" class="value">base = 10</text>
+  <path d="M560 71V94 M288 142V94H832V142" fill="none" stroke="#582877" stroke-width="4"/>
+  <path d="M277 135H299L288 152Z M821 135H843L832 152Z" fill="#582877"/>
+  <g id="int32" transform="translate(48 0)">
+    <text x="240" y="182">tl.int32（默认）</text>
+    <text x="30" y="217" class="index">0</text>
+    <text x="90" y="217" class="index">1</text>
+    <text x="150" y="217" class="index">2</text>
+    <text x="210" y="217" class="index">3</text>
+    <text x="330" y="217" class="index">61</text>
+    <text x="390" y="217" class="index">62</text>
+    <text x="450" y="217" class="index">63</text>
+    <path d="M0 226H480V284H0Z M60 226V284 M120 226V284 M180 226V284 M240 226V284 M300 226V284 M360 226V284 M420 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="30" y="264" class="value">10</text>
+    <text x="90" y="264" class="value">11</text>
+    <text x="150" y="264" class="value">12</text>
+    <text x="210" y="264" class="value">13</text>
+    <text x="270" y="264" class="value">…</text>
+    <text x="330" y="264" class="value">71</text>
+    <text x="390" y="264" class="value">72</text>
+    <text x="450" y="264" class="value">73</text>
+    <path d="M0 293V303H480V293" stroke="#191919" stroke-width="2" fill="none"/>
+    <text x="240" y="330" class="note">64 个元素</text>
+  </g>
+  <g id="int16" transform="translate(592 0)">
+    <text x="240" y="182">tl.int16</text>
+    <text x="30" y="217" class="index">0</text>
+    <text x="90" y="217" class="index">1</text>
+    <text x="150" y="217" class="index">2</text>
+    <text x="210" y="217" class="index">3</text>
+    <text x="330" y="217" class="index">125</text>
+    <text x="390" y="217" class="index">126</text>
+    <text x="450" y="217" class="index">127</text>
+    <path d="M0 226H480V284H0Z M60 226V284 M120 226V284 M180 226V284 M240 226V284 M300 226V284 M360 226V284 M420 226V284" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+    <text x="30" y="264" class="value">10</text>
+    <text x="90" y="264" class="value">11</text>
+    <text x="150" y="264" class="value">12</text>
+    <text x="210" y="264" class="value">13</text>
+    <text x="270" y="264" class="value">…</text>
+    <text x="330" y="264" class="value">135</text>
+    <text x="390" y="264" class="value">136</text>
+    <text x="450" y="264" class="value">137</text>
+    <path d="M0 293V303H480V293" stroke="#191919" stroke-width="2" fill="none"/>
+    <text x="240" y="330" class="note">128 个元素</text>
+  </g>
+  <text x="560" y="372" class="note">tla.simd.vci  ·  格上方为位置 i，格内为实际值 base + i。</text>
+</svg>

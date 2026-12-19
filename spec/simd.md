@@ -529,28 +529,38 @@ def example(x_ub):
 
 ## tla.simd.vci
 
-签名：`tla.simd.vci(base)`
+签名：`tla.simd.vci(base, dtype=tl.int32)`
 
-返回：tla.vector。
+返回一个 `tla.vector`，第 `i` 个位置的值为 `base + i`，从位置 0 开始计数。省略 `dtype` 时生成 64 个 `int32` 索引。传入 `tl.int16` 时生成 128 个 `int16` 索引。两种结果都占一个 2048 位寄存器。
 
-编译表示：ave.hir.vci。
+![从 10 开始生成两种宽度的递增索引](images/simd/vci.svg)
 
 | 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
 | --- | --- | --- | --- | --- | --- |
-| `base` | 序列的起始值 | 编译期 int / 标量 int32 tl.tensor | −2³¹ 至 2³¹−1 | 结果固定为 64 lane int32 递增序列。 | 必填 |
+| `base` | 第一个索引 | 编译期 `int` 或标量 `tl.tensor` | `int16` 为 −32768 至 32767，`int32` 为 −2147483648 至 2147483647 | 运行时标量的类型必须与 `dtype` 相同 | 必填 |
+| `dtype` | 索引元素类型 | 编译期 `tl.dtype` | `tl.int16`、`tl.int32` | 元素数量由类型决定 | `tl.int32` |
 
-`base` 的编译期值不是 int 或不在 int32 范围时抛 ValueError；运行时值不是秩 0 int32 时抛 TypeError。若需无溢出的递增索引，调用方还需保证 `base ≤ 2147483584`，使最后一项 `base + 63` 不超出 int32；前端未额外检查这一上界。
+前端检查起点是否能用 `dtype` 表示。传入不支持的 `dtype`、越界常量、布尔值或浮点常量会抛出 `ValueError`。运行时传入非标量张量或类型不匹配的标量会抛出 `TypeError`。
+
+后续元素按所选位宽回绕。例如 `vci(32767, dtype=tl.int16)` 的前两项为 `32767, -32768`。若需要整段索引连续递增，`int16` 的起点最大为 `32640`，`int32` 的起点最大为 `2147483584`。
+
+编译时生成 `ave.hir.vci`，方向为 `INCREASE`，结果类型为 `vector<128xi16>` 或 `vector<64xi32>`。
 
 **调用示例**
 
+以下示例将 0 到 127 写入 GM 中连续的 128 个 `int16` 元素。
+
 ```python
 @tla.jit
-def example():
+def example(out):
+    buf = tla.alloc((128, ), tl.int16, space="ub")
     with tla.scope.simd():
-        indices = tla.simd.vci(0)
+        indices = tla.simd.vci(0, dtype=tl.int16)
+        tla.simd.vsts(buf[0], indices, dist="NORM_B16")
+    tla.store_ub_to_gm(buf, tla.view(out, (128, )))
 ```
 
-仓库测试：[tla_ut/simd/pand.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/pand.py#L38)。
+配套开发版本的测试覆盖[逐元素结果与编译表示](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd/vci.py#L11)和[非法参数](https://github.com/wzy1214/triton-ascend/blob/1fc8ff318adc93d901f05483a3f5a3feb87f9e96/third_party/ascend/unittest/tla_ut/simd_frontend_contract.py#L622)。
 
 <a name="api-tla-simd-vcmax"></a>
 
