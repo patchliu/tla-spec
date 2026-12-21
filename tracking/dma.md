@@ -146,3 +146,21 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 原评审问题：是否纳入本轮规格并补齐实现。
 
 结论：已关闭。确认不需要此接口，退出规格范围。
+
+<a name="dma-014"></a>
+
+## DMA-014 · tla.copy_ub_to_ub 的目标执行边界
+
+[查看规格](../spec/dma.md#api-tla-copy-ub-to-ub)
+
+已确认：按 [PR #3777](https://github.com/triton-lang/triton-ascend/pull/3777) 增加实验性 UB→UB 复制接口。源、目的的 rank、逐维逻辑尺寸及 dtype 相同，允许不同布局和非零/运行时 offset，生成一次 `hivm.hir.copy`；不提供 padding、广播、转置或 memmove 重叠语义。动态尺寸相等、边界与读写区域不重叠由调用者保证。调用域为 Vector 核级、VF 外；前端目前显式检查 SIMD VF。上述契约已写入规格。
+
+- 待决：确认 Ascend950 本轮可执行和转测的 dtype × rank × 布局范围，尤其是任意内层步长、非对齐起址/尾部、动态尺寸与 offset，以及无符号整数和 FP8。前端接受及模板注册不能替代完整目标编译和设备数据校验。
+
+依据与验证范围：
+
+- 前端：Triton-Ascend [`b7eb678233e3cd2c5a1748dae47ca9b4df6b93be`](https://github.com/triton-lang/triton-ascend/commit/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be) 的 [参数检查与入口](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/language/tla/dma.py#L449)、[CopyOp builder](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/language/tla/cpp/tla_builder.cc#L1785)。
+- 后端：核对该 TA 提交固定的 AscendNPU-IR `4dae2d0b0a45fad8206dd27b35a6a1c62b27a9b5`，包括 `HIVMDMAOps.td` 的 CopyOp 类型约束、`HIVMDMAOps.cpp` 的 shape/dtype/空间校验、`HIVMToStandard/regbase/HIVMToStandard.cpp` 的 `CopyOpToLibraryCallPattern`、`Template/lib/RegBase/Vector/Copy{1,2,3}D.cpp` 的 UB→UB 注册及 `Template/include/RegBase/DMAUtils.h` 的对齐/非对齐分派。连续末维路径存在非对齐起址和尾部的向量搬运处理；CPU trace 检查仍要求末维连续，而普通模板还包含非单位内层步长的分解分支，故不据此承诺任意 strided 布局。
+- 仓库 [ub_copy.py 测试](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/unittest/tla_ut/vector/ub_copy.py#L14) 只验证前端 IR 和 TA lowering：float16 / bfloat16 / float32 / int8 / int16 / int32 / int64，二维连续末维、不同的外层行距、动态行数和目的 offset；另有空间、dtype、shape、rank 及 SIMD 域的负例。PR 未提供这些新用例的完整目标编译或设备执行证据。本次文档更新仅核对源码和测试内容，未重新构建或执行测试。
+
+结论：目标执行边界待决，保留实验性说明；已有离线小测试不视为正式转测。动态子视图是否纳入本轮规格仍由 [MEMORY-004](memory.md#memory-004) 单独跟踪。

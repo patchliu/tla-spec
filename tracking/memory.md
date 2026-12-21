@@ -59,3 +59,21 @@
 - 浮点常量按数值语义填充，不承诺负零符号或 NaN 载荷的位级保持；这些边界已写入规格。
 
 依据：TA main `f1997518` 合入 PR #3267（`c8a02948`）与 PR #2982（`99373b0d`），实际使用 AscendNPU-IR `c521aba2`。检查覆盖 FP32/BF16/int32、常量、连续分配与 reshape、尾部和数值边界；本次相关正例通过。此前同 dtype 运行时标量的检查仅作为实现证据，上游已将 tensor 输入排除在本轮规格外，不计入当前待转测范围。该范围进入待转测，不代表任意输入已经穷举。
+
+<a name="memory-006"></a>
+
+## MEMORY-006 · 显式 collapse/expand 与 reshape 的关系
+
+[tla.collapse_shape](../spec/memory.md#api-tla-collapse-shape) · [tla.expand_shape](../spec/memory.md#api-tla-expand-shape) · [tla.reshape](../spec/memory.md#api-tla-reshape)
+
+结论：按已合入的 [PR #3777](https://github.com/triton-lang/triton-ascend/pull/3777) 补充两个公开接口。`collapse_shape(src, reassociation)` 与 `expand_shape(src, shape, reassociation)` 各生成一次原生 memref 改秩操作，显式轴组必须按序覆盖高秩侧的全部轴；保留存储、dtype、空间和 offset。支持组内连续的 strided 布局和动态尺寸；静态矛盾拒绝，动态组的连续性、尺寸乘积及正值条件由调用者保证，无运行时检查。这些行为已写回规格。
+
+`reshape(src, shape)` 的实现与静态连续限制保持不变。新接口不提供物化转置，不以隐式复制补救不合法布局，也不支持等秩变换或零秩结果。原首页 reshape 条目误链到 view/subview 的动态尺寸问题，现改为本记录。
+
+动态源缓冲区在新接口中的表示与约束已有实现证据；这不关闭 [MEMORY-004](#memory-004) 关于本轮是否扩展 `view/subview` 动态 sizes/strides 的独立评审。
+
+依据与验证范围：
+
+- 前端：Triton-Ascend [`b7eb678233e3cd2c5a1748dae47ca9b4df6b93be`](https://github.com/triton-lang/triton-ascend/commit/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be) 的 [shape.py](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/language/tla/shape.py#L36) 及 [native builder](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/language/tla/cpp/tla_builder.cc#L1717)。
+- IR 校验：核对该 TA 提交固定的 AscendNPU-IR `4dae2d0b0a45fad8206dd27b35a6a1c62b27a9b5` 及其 LLVM `89964933a2bf8bdb93831de22cbf5b6fc99c54f7`，`mlir/lib/Dialect/MemRef/IR/MemRefOps.cpp` 的 `CollapseShapeOp::verify`、`ExpandShapeOp::verify`、组乘积/动态属性校验与 strided layout 推导。这里只构造别名，目标访存能力仍由后续消费者限定。
+- 仓库 [shape.py 测试](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/unittest/tla_ut/vector/shape.py#L14) 覆盖静态 GM FP32、UB FP16、组间间距、非单位内层 stride、长度为 1 的轴、非零 offset、动态尺寸与非法输入；仅运行到前端 IR 验证和 TA lowering 边界。本次文档更新为静态源码核对，未重新构建、运行上述测试或新增设备验证，不据此更改首页转测状态。

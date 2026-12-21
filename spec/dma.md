@@ -127,6 +127,45 @@ def example(x, y):
 
 仓库测试：[tla_ut/dma/load_store.py](https://github.com/triton-lang/triton-ascend/blob/main/third_party/ascend/unittest/tla_ut/dma/load_store.py#L31)。
 
+<a name="api-tla-copy-ub-to-ub"></a>
+
+## tla.copy_ub_to_ub
+
+签名：`tla.copy_ub_to_ub(src, dst)`
+
+返回：None。实验性接口，按相同逻辑索引将 `src` 元素复制到 `dst`，原地更新 `dst`，不改变元素顺序、shape 或 dtype。
+
+编译表示：一次 `hivm.hir.copy`。本接口不提供 padding、广播、转置、类型转换或配置对象。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源缓冲区或子视图 | tla.buffer | 地址空间：UB<br>前端允许的 dtype：float16 / bfloat16 / float32；int8 / uint8 / int16 / uint16 / int32 / uint32 / int64 / uint64；float8e4nv / float8e5 | 与 dst 的 rank、逐维逻辑尺寸和元素类型相同；布局及 offset 可不同。目标执行范围见下文。 | 必填 |
+| `dst` | 接收数据的缓冲区或子视图 | tla.buffer | 地址空间：UB<br>dtype：与 src 完全相同 | 调用者提供目的存储；读写区域不得重叠，完整访问跨度均须在各自分配范围内。 | 必填 |
+
+**约束与验证范围**
+
+- 在 `tla.scope.vector()` 内、SIMD/SIMT VF 外调用。前端显式拒绝 SIMD VF 内调用；这不表示任意其他执行域都有效。
+- 静态尺寸不一致在编译期拒绝。动态尺寸可透传，运行时须逐维相同且为正；不插入运行时相等性、越界或别名检查。相同元素总数而不同 rank/shape 不合法。
+- 支持传递 strided 子视图、非零和运行时 offset，步长和偏移均以元素计。副作用语义为 `dst[i0, ..., ik] = src[i0, ..., ik]`；源、目的可有不同的行距。重叠复制不提供 memmove 语义。
+- 前端允许上述 dtype，但不接受 int1/bool、float64 或其他 FP8 格式。Ascend950 的 UB→UB 模板注册了上述类型，并为 1D/2D/3D 提供路径；这些注册及 IR verifier 接受范围不等于所有 dtype、rank 和布局组合均已完成设备验证。
+- RegBase 连续末维模板对 32B 对齐且宽度满足块要求的情形使用 DMA；非对齐地址或尾部可走内部向量搬运路径。因此不将 GM↔UB 的统一 32B 起址限制直接套用到本接口。任意内层步长、非对齐尾部及各 dtype 的完整可执行边界仍见 [DMA-014](../tracking/dma.md#dma-014)。
+- 调用者须保证源数据就绪，并在消费目的数据或复用源、目的存储前满足相应依赖；返回 None 不代表所有流水线均已同步完成。
+
+**调用示例**
+
+前提：Vector 核级、VF 外；`src_ub`、`dst_ub` 为已分配且互不重叠的 FP32 UB 缓冲区，分别采用连续 `(8, 32)` 和 `(8, 64)` 布局，源数据已就绪。复制两个 `(4, 16)` 子视图，各自保留原行距；该写法对应 PR 的前端与 TA lowering 用例。
+
+```python
+@tla.jit
+def example(src_ub, dst_ub):
+    with tla.scope.vector():
+        src = tla.subview(src_ub, (1, 0), (4, 16))
+        dst = tla.subview(dst_ub, (0, 8), (4, 16))
+        tla.copy_ub_to_ub(src, dst)
+```
+
+源码：[dma.py](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/language/tla/dma.py#L469)。仓库测试：[带行距、动态行数与运行时 offset](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/unittest/tla_ut/vector/ub_copy.py#L14)、[非法空间、dtype、shape、rank 和 SIMD 域](https://github.com/triton-lang/triton-ascend/blob/b7eb678233e3cd2c5a1748dae47ca9b4df6b93be/third_party/ascend/unittest/tla_ut/vector/ub_copy.py#L41)。正例覆盖 float16 / bfloat16 / float32 / int8 / int16 / int32 / int64 的前端 IR 和 TA lowering，未覆盖完整目标编译或设备执行；动态子视图的规格范围另见 [MEMORY-004](../tracking/memory.md#memory-004)。
+
 <a name="api-tla-copy-l1-to-l0"></a>
 
 ## tla.copy_l1_to_l0
