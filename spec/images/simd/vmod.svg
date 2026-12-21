@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="474" viewBox="0 0 1280 474" role="img" aria-labelledby="title desc">
+  <title id="title">tla.simd.vmod 按掩码逐元素求余</title>
+  <desc id="desc">图中显示 64 个 int64 元素中的前 8 个。商向零截断，−10 除以 3 的余数为 −1。下标 2 和 5 的掩码为 false，结果为 0。下标 6 和 7 的掩码为 true，余数也为 0。</desc>
+  <style>
+    text { font-family: Arial, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; font-size: 26px; text-anchor: middle; fill: #191919; }
+    .value { fill: white; }
+    .index { font-size: 18px; }
+    .note { font-size: 20px; }
+    .grid { stroke: #191919; stroke-width: 2.4; }
+    .bracket { stroke: #191919; stroke-width: 2; fill: none; }
+    .shaft { stroke: #582877; stroke-width: 4; fill: none; }
+  </style>
+  <rect width="1280" height="474" fill="white"/>
+  <g id="lhs" transform="translate(80 0)">
+    <text x="-40" y="80">lhs</text>
+    <text x="30" y="29" class="index">0</text>
+    <text x="90" y="29" class="index">1</text>
+    <text x="150" y="29" class="index">2</text>
+    <text x="210" y="29" class="index">3</text>
+    <text x="270" y="29" class="index">4</text>
+    <text x="330" y="29" class="index">5</text>
+    <text x="390" y="29" class="index">6</text>
+    <text x="450" y="29" class="index">7</text>
+    <path class="grid" fill="#4B8B1B" d="M0 40H480V100H0Z M60 40V100 M120 40V100 M180 40V100 M240 40V100 M300 40V100 M360 40V100 M420 40V100"/>
+    <text x="30" y="80" class="value">−10</text>
+    <text x="90" y="80" class="value">10</text>
+    <text x="150" y="80" class="value">−10</text>
+    <text x="210" y="80" class="value">10</text>
+    <text x="270" y="80" class="value">23</text>
+    <text x="330" y="80" class="value">−23</text>
+    <text x="390" y="80" class="value">0</text>
+    <text x="450" y="80" class="value">33</text>
+  </g>
+  <g id="rhs" transform="translate(720 0)">
+    <text x="-40" y="80">rhs</text>
+    <text x="30" y="29" class="index">0</text>
+    <text x="90" y="29" class="index">1</text>
+    <text x="150" y="29" class="index">2</text>
+    <text x="210" y="29" class="index">3</text>
+    <text x="270" y="29" class="index">4</text>
+    <text x="330" y="29" class="index">5</text>
+    <text x="390" y="29" class="index">6</text>
+    <text x="450" y="29" class="index">7</text>
+    <path class="grid" fill="#146889" d="M0 40H480V100H0Z M60 40V100 M120 40V100 M180 40V100 M240 40V100 M300 40V100 M360 40V100 M420 40V100"/>
+    <text x="30" y="80" class="value">3</text>
+    <text x="90" y="80" class="value">−3</text>
+    <text x="150" y="80" class="value">−3</text>
+    <text x="210" y="80" class="value">3</text>
+    <text x="270" y="80" class="value">5</text>
+    <text x="330" y="80" class="value">5</text>
+    <text x="390" y="80" class="value">9</text>
+    <text x="450" y="80" class="value">11</text>
+  </g>
+  <path class="shaft" d="M320 101V124H960V101 M640 124V141"/>
+  <path fill="#582877" d="M629 138H651L640 154Z"/>
+  <text x="640" y="182">tla.simd.vmod(lhs, rhs, mask)</text>
+  <g id="mask" transform="translate(304 0)">
+    <text x="-58" y="259">mask</text>
+    <text x="42" y="212" class="index">0</text>
+    <text x="126" y="212" class="index">1</text>
+    <text x="210" y="212" class="index">2</text>
+    <text x="294" y="212" class="index">3</text>
+    <text x="378" y="212" class="index">4</text>
+    <text x="462" y="212" class="index">5</text>
+    <text x="546" y="212" class="index">6</text>
+    <text x="630" y="212" class="index">7</text>
+    <path class="grid" fill="#D6D6D6" d="M0 223H672V277H0Z M84 223V277 M168 223V277 M252 223V277 M336 223V277 M420 223V277 M504 223V277 M588 223V277"/>
+    <text x="42" y="259">1</text>
+    <text x="126" y="259">1</text>
+    <text x="210" y="259">0</text>
+    <text x="294" y="259">1</text>
+    <text x="378" y="259">1</text>
+    <text x="462" y="259">0</text>
+    <text x="546" y="259">1</text>
+    <text x="630" y="259">1</text>
+    <text x="788" y="257" class="note">1 = true，0 = false</text>
+    <path class="shaft" d="M42 284V308 M126 284V308 M210 284V308 M294 284V308 M378 284V308 M462 284V308 M546 284V308 M630 284V308"/>
+    <path fill="#582877" d="M32 304h20l-10 14Z M116 304h20l-10 14Z M200 304h20l-10 14Z M284 304h20l-10 14Z M368 304h20l-10 14Z M452 304h20l-10 14Z M536 304h20l-10 14Z M620 304h20l-10 14Z"/>
+  </g>
+  <g id="result" transform="translate(304 0)">
+    <text x="-58" y="363">结果</text>
+    <rect x="0" y="324" width="672" height="60" fill="#146889"/>
+    <path fill="#EEEEEE" d="M168 324h84v60h-84Z M420 324h84v60h-84Z"/>
+    <path class="grid" fill="none" d="M0 324H672V384H0Z M84 324V384 M168 324V384 M252 324V384 M336 324V384 M420 324V384 M504 324V384 M588 324V384"/>
+    <text x="42" y="363" class="value">−1</text>
+    <text x="126" y="363" class="value">1</text>
+    <text x="210" y="363">0</text>
+    <text x="294" y="363" class="value">1</text>
+    <text x="378" y="363" class="value">3</text>
+    <text x="462" y="363">0</text>
+    <text x="546" y="363" class="value">0</text>
+    <text x="630" y="363" class="value">0</text>
+    <path class="bracket" d="M172 391V400H248V391 M424 391V400H500V391 M508 391V400H668V391"/>
+    <text x="210" y="424" class="note">清零</text>
+    <text x="462" y="424" class="note">清零</text>
+    <text x="588" y="424" class="note">整除</text>
+  </g>
+  <text x="640" y="460" class="note">tla.simd.vmod 的商向零截断，未激活位置清零。格内为 64 个 int64 元素中前 8 个的实际值。</text>
+</svg>

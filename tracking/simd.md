@@ -63,6 +63,18 @@ AscendNPU-IR `2492ceb4` 的 [AVE 定义](https://gitcode.com/Ascend/AscendNPU-IR
 
 TA `ec2d8213` 的[五种类型测试](https://github.com/wzy1214/triton-ascend/blob/b9dbc0b64c555fec11cddc461df67b7158aaaf64/third_party/ascend/unittest/tla_ut/simd/vci.py#L18) 在 Ascend950PR 上通过了 IR、编译和设备数值检查。每种类型均测试编译期和运行时起点的正序与倒序，共核对 7680 个结果。整数用例覆盖溢出回绕，浮点用例覆盖小数起点和相邻结果舍入到相同值的情况。规格示例生成一条倒序 float16 VCI，128 个结果与后续 128 个保护值都符合预期。
 
+<a name="simd-vmod"></a>
+
+## vmod 的有符号求余与掩码
+
+[查看规格](../spec/simd.md#api-tla-simd-vmod)
+
+[triton-ascend #3979](https://github.com/triton-lang/triton-ascend/pull/3979) 的 [vmod 入口](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/language/tla/simd.py#L2990)先检查有符号整数类型和向量长度，再通过[二元运算校验](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/language/tla/simd.py#L1313)检查两个向量同型，省略掩码或显式传入 `None` 时生成全真谓词。[原生 builder](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/language/tla/cpp/tla_builder.cc#L890)将掩码传给 `ave.hir.vmod`。无符号输入在生成 IR 前报错。
+
+AscendNPU-IR `2492ceb4` 的 [AVE 定义](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/include/bishengir/Dialect/HIVMAVE/IR/HIVMAVEOps.td#L1072)复用通用二元运算约束。Ascend950PR 上的 [int16 和 int32 模板](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Template/lib/RegBase/Vector/Vmodui.cpp#L37)与 [int64 模板](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Template/lib/RegBase/Vector/VecOpI64.cpp#L589)均使用向零截断的商。表中列出已验证的满宽组合。
+
+在配套开发版本 `7391a3c0` 上，[前端测试](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/unittest/tla_ut/simd_frontend_contract.py#L1024)覆盖不支持的类型和向量长度、显式 `None`、掩码原样传递及长度不匹配时报错。[设备测试](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/unittest/tla_ut/simd/vmod.py#L56)在 Ascend950PR 上用 `torch.fmod` 作参考，三种类型均覆盖默认全真、VL8、非连续和全假掩码。写回时不再屏蔽尾部，以检查所有未激活位置是否为零。[规格示例](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/docs/zh/examples/tla/simd_vmod.py#L5)的 64 个输出和末尾额外 16 个保护值均符合预期。
+
 <a name="simd-vlds"></a>
 
 ## tla.simd.vlds

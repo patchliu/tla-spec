@@ -1370,6 +1370,46 @@ def example(a_ub):
 
 仓库测试：[tla_ut/simd/vmins.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/unittest/tla_ut/simd/vmins.py#L38)。
 
+<a name="api-tla-simd-vmod"></a>
+
+## tla.simd.vmod
+
+签名为 `tla.simd.vmod(lhs, rhs, mask=None)`。
+
+逐元素计算有符号整数余数，返回与 `lhs` 类型和长度相同的 `tla.vector`。省略 `mask` 或显式传入 `None` 时计算所有位置。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `lhs` | 被除数 | tla.vector | 128 个 int16、64 个 int32 或 64 个 int64 | 两个输入的元素类型和个数必须相同。 | 必填 |
+| `rhs` | 除数 | tla.vector | 与 `lhs` 相同 | 激活位置的除数必须非零。 | 必填 |
+| `mask` | 选择参与计算的元素 | tla.vector 或 None | 与 `lhs` 等长的 int1 向量或 None | 为 false 的位置返回 0。 | None |
+
+对每个激活位置 `i`，将 `lhs[i] / rhs[i]` 的商向零截断为整数 `q`，余数为 `lhs[i] - q * rhs[i]`。非零余数与被除数同号。例如，−10 除以 3 的商为 −3，余数为 −1。10 除以 −3 的商也为 −3，余数为 1。
+
+![前八个位置中，下标 2 和 5 因掩码关闭而清零，下标 6 和 7 因整除而得到零](images/simd/vmod.svg)
+
+**调用示例**
+
+`x`、`y` 和 `out` 分别指向 GM 中连续的 64 个 int64 元素。示例沿用配套开发版本的字符串参数。`pset(32, "VL8")` 生成 64 个谓词位，仅启用前 8 位。写回全部 64 个结果时，后 56 个元素为 0。
+
+```python
+@tla.jit
+def simd_vmod(x, y, out):
+    a = tla.alloc((64, ), tl.int64, space="ub")
+    b = tla.alloc((64, ), tl.int64, space="ub")
+    result = tla.alloc((64, ), tl.int64, space="ub")
+    tla.load_gm_to_ub(tla.view(x, (64, )), a)
+    tla.load_gm_to_ub(tla.view(y, (64, )), b)
+    with tla.scope.simd():
+        # 64 个 int64 元素使用两个寄存器，VL8 只计算前 8 个余数。
+        mask = tla.simd.pset(32, "VL8")
+        r = tla.simd.vmod(tla.simd.vlds(a[0]), tla.simd.vlds(b[0]), mask=mask)
+        tla.simd.vsts(result[0], r, dist="NORM_B64")
+    tla.store_ub_to_gm(result, tla.view(out, (64, )))
+```
+
+[配套测试](https://github.com/wzy1214/triton-ascend/blob/19c6123d305c87369e5c007841874601b27953fd/third_party/ascend/unittest/tla_ut/simd/vmod.py#L39)覆盖编译表示和设备结果。类型与掩码的验证范围见[评审记录](../tracking/simd.md#simd-vmod)。
+
 <a name="api-tla-simd-vmul"></a>
 
 ## tla.simd.vmul
