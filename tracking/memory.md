@@ -59,3 +59,29 @@
 - 浮点常量按数值语义填充，不承诺负零符号或 NaN 载荷的位级保持；这些边界已写入规格。
 
 依据：TA main `f1997518` 合入 PR #3267（`c8a02948`）与 PR #2982（`99373b0d`），实际使用 AscendNPU-IR `c521aba2`。检查覆盖 FP32/BF16/int32、常量、连续分配与 reshape、尾部和数值边界；本次相关正例通过。此前同 dtype 运行时标量的检查仅作为实现证据，上游已将 tensor 输入排除在本轮规格外，不计入当前待转测范围。该范围进入待转测，不代表任意输入已经穷举。
+
+<a name="memory-006"></a>
+
+## MEMORY-006 · tla.vgather 的索引与越界行为
+
+[查看规格](../spec/memory.md#api-tla-vgather)
+
+待评审。建议对 UB 收集保留逐元素索引、负索引加一次源轴长度以及越界跳过写入的语义。需要确定的越界值时，调用方先初始化目标。二维输入中的每个索引只选择对应列的源行。
+
+Triton-Ascend `4899dbef3a` 生成带 SIMT 标记的 `hivm.hir.vgather`。对照 AscendNPU-IR `5f9b00653` 的 `HIVMVectorOps.td` 和 `SIMTGatherUBToUB.cpp`，当前接口仅开放第 0 维收集和 int32 索引。运行时需按混合 SIMD/SIMT 模式启动，为 SIMT 模板提供动态共享内存。
+
+<a name="memory-007"></a>
+
+## MEMORY-007 · UB 累积运算的方向与补偿求和
+
+[tla.vcumsum](../spec/memory.md#api-tla-vcumsum) · [tla.vcumprod](../spec/memory.md#api-tla-vcumprod)
+
+待评审。建议两个接口都包含当前位置，`reverse=True` 从末项向首项累积。补偿求和单独由 `needs_compensation` 控制，传入不支持的形状时直接拒绝，避免静默改成普通求和。
+
+Triton-Ascend `cea3e6fd59` 分别生成 `hivm.hir.vcumsum` 和 `hivm.hir.vcumprod`。对照 AscendNPU-IR `5f9b00653` 的 `HIVMVectorOps.cpp`、`LibraryFunctionOpInterfaceImpl.cpp`、`Cumsum.cpp`、`CumsumSimtSklansky.cpp` 和 `Cumprod.cpp`。二维和三维模板将末维字节数向上取整到 32 的倍数，故连续 float32 缓冲区的末维长度须为 8 的倍数。第 0 维补偿求和通过 `needs_compensation` 属性选择二维或三维 TwoSum 模板。
+
+一维前缀和每 1024 个元素分一段。复用输出区暂存各组的和会覆盖先前的结果。[Triton-Ascend 的实现](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/language/tla/cpp/tla_builder.cc#L1713)按 [AscendNPU-IR 的分配规则](https://gitcode.com/Ascend/AscendNPU-IR/blob/4dae2d0b0a45fad8206dd27b35a6a1c62b27a9b5/bishengir/lib/Dialect/HIVM/IR/ExtraBufferOpInterface/ExtraBufferAllocations.cpp#L643)提供独立的 UB 临时区。[正反向回归](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/unittest/tla_ut/vector/buffer_ops.py#L19)覆盖长度 1025。在 Ascend950PR 上搭配 AscendNPU-IR `2492ceb4` 和 `504ba9d2f` 验证了 1024、1025、1026、1056、2048、2049 六种长度，正反向结果均正确。
+
+**两项评审的验证范围**
+
+开发测试包含一维 int32 和二维 float32 收集，检查负索引、越界及目标原值保留。float32 累积运算覆盖一至三维，含反向累乘，以及带浮点消减的二维反向和三维正向补偿求和。具体用例见各接口规格的仓库测试，转测状态见[接口目录](../README.md#memory-index)。

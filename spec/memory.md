@@ -2,7 +2,7 @@
 
 [返回接口目录](../README.md)
 
-以下 DMA、L0 搬运和填充约束面向 Ascend950（RegBase）。
+以下 DMA、L0 搬运、填充、索引收集和累积运算约束面向 Ascend950（RegBase）。
 
 <a name="api-tla-alloc"></a>
 
@@ -147,3 +147,127 @@ def example(x_ub, y):
 - 长度：元素数为正，`元素数 × sizeof(dtype)` 不得超过目标实际分配及可用 UB 空间。
 - 数值：浮点常量按数值填充，不保证负零符号及 NaN 载荷的位级保持。
 - 同步：填充完成后才能消费数据，复用缓冲区前须保证先前消费者完成。
+
+<a name="ub-vector-constraints"></a>
+
+## UB 索引收集与累积运算的共同约束
+
+在 `tla.scope.vector()` 中、SIMD 和 SIMT VF 外调用 [vgather](#api-tla-vgather)、[vcumsum](#api-tla-vcumsum) 和 [vcumprod](#api-tla-vcumprod)。各缓冲区均位于 UB，形状为编译期正整数元组，按行主序连续排列，偏移为 0。`dst` 的存储区不得与任何输入重叠，换用同一块内存的 reshape 视图也不满足要求。
+
+<a name="api-tla-vgather"></a>
+
+## tla.vgather
+
+`tla.vgather(src, indices, dst, axis=0) -> None`
+
+调用作用域、布局和存储要求见 [UB 共同约束](#ub-vector-constraints)。
+
+对每个输出位置读取一个索引。设 `N = src.shape[0]`，索引 `k` 为负时先加一次 `N`。若调整后 `0 <= k < N`，一维时写入 `dst[i] = src[k]`，二维时写入 `dst[i, j] = src[k, j]`。同一行的各列可选取不同的源行。
+
+若调整后仍越界，跳过该位置的写入。需要确定的缺省值时，应先初始化 `dst`。刚分配的 UB 内容未定义。[tla.simd.vgather](simd.md#api-tla-simd-vgather) 接收向量索引并返回寄存器向量，本接口直接写入 UB。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源缓冲区 | tla.buffer | UB，float32 或 int32 | 一维或二维，与 `dst` 的秩、元素类型及非收集轴长度相同 | 必填 |
+| `indices` | 逐元素索引 | tla.buffer | UB，int32 | 与 `dst` 同形状，索引按元素计 | 必填 |
+| `dst` | 收集结果 | tla.buffer | UB，float32 或 int32 | 第 0 维长度由 `indices` 决定，可与 `src` 不同 | 必填 |
+| `axis` | 收集轴 | 编译期 int | `0` | 从第 0 维选取元素 | `0` |
+
+![负索引与越界保留](images/memory/vgather.svg)
+
+**调用示例**
+
+`x`、`idx`、`y` 分别指向 8 个 float32、int32 和 float32 元素。越界位置保留预填的 `-1.0`。
+
+```python
+@tla.jit
+def gather(x, idx, y):
+    with tla.scope.vector():
+        src = tla.alloc((8,), tl.float32)
+        indices = tla.alloc((8,), tl.int32)
+        dst = tla.alloc((8,), tl.float32)
+        tla.load_gm_to_ub(tla.view(x, (8,)), src)
+        tla.load_gm_to_ub(tla.view(idx, (8,)), indices)
+        tla.fill(dst, -1.0)
+        tla.vgather(src, indices, dst)
+        tla.store_ub_to_gm(dst, tla.view(y, (8,)))
+```
+
+仓库测试见 [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/unittest/tla_ut/vector/buffer_ops.py#L41)。
+
+<a name="api-tla-vcumsum"></a>
+
+## tla.vcumsum
+
+`tla.vcumsum(src, dst, axis=0, reverse=False, needs_compensation=False) -> None`
+
+调用作用域、布局和存储要求见 [UB 共同约束](#ub-vector-constraints)。
+
+沿第 0 维累加，其他坐标各自独立。位置 `i` 的结果包含当前位置的值。正向取第 0 项到第 `i` 项的和，反向取最后一项到第 `i` 项的和，结果都写在位置 `i`。
+
+在 Ascend 950 上，长度为 `N` 的一维前缀和由编译器额外分配 `2 × ceil(N / 32)` 个 float32 元素的 UB 临时空间。计算 UB 用量时需计入这部分空间，调用方无需传入临时缓冲区。
+
+启用补偿时，累加器保存加法舍入产生的低位误差，并将它带入下一次加法。输出仍为 float32，不保证与逐项顺序相加的结果逐位一致。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源缓冲区 | tla.buffer | UB，float32 | 一至三维。二维、三维时末维长度须为 8 的倍数 | 必填 |
+| `dst` | 累加结果 | tla.buffer | UB，float32 | 与 `src` 同形状 | 必填 |
+| `axis` | 累加轴 | 编译期 int | `0` | 沿第 0 维累加 | `0` |
+| `reverse` | 反向累加 | 编译期 bool | `False` 或 `True` | 为真时从末项开始 | `False` |
+| `needs_compensation` | 启用补偿求和 | 编译期 bool | `False` 或 `True` | 仅二维或三维输入可设为真 | `False` |
+
+![同一列的正向和反向累加](images/memory/vcumsum.svg)
+
+**调用示例**
+
+`x` 和 `y` 均指向 64×16 的行主序 float32 矩阵，逐列从最后一行向上做补偿求和。
+
+```python
+@tla.jit
+def column_sum(x, y):
+    with tla.scope.vector():
+        src = tla.alloc((64, 16), tl.float32)
+        dst = tla.alloc((64, 16), tl.float32)
+        tla.load_gm_to_ub(tla.view(x, (64, 16)), src)
+        tla.vcumsum(src, dst, reverse=True, needs_compensation=True)
+        tla.store_ub_to_gm(dst, tla.view(y, (64, 16)))
+```
+
+仓库测试见 [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/unittest/tla_ut/vector/buffer_ops.py#L19)。
+
+<a name="api-tla-vcumprod"></a>
+
+## tla.vcumprod
+
+`tla.vcumprod(src, dst, axis=0, reverse=False) -> None`
+
+调用作用域、布局和存储要求见 [UB 共同约束](#ub-vector-constraints)。
+
+沿第 0 维累乘，其他坐标各自独立。位置 `i` 的结果包含当前位置的值。正向取第 0 项到第 `i` 项的积，反向取最后一项到第 `i` 项的积，结果都写在位置 `i`。浮点乘法的结合顺序可能影响舍入结果。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源缓冲区 | tla.buffer | UB，float32 | 一至三维。二维、三维时末维长度须为 8 的倍数 | 必填 |
+| `dst` | 累乘结果 | tla.buffer | UB，float32 | 与 `src` 同形状 | 必填 |
+| `axis` | 累乘轴 | 编译期 int | `0` | 沿第 0 维累乘 | `0` |
+| `reverse` | 反向累乘 | 编译期 bool | `False` 或 `True` | 为真时从末项开始 | `False` |
+
+![正向和反向累乘](images/memory/vcumprod.svg)
+
+**调用示例**
+
+`x` 和 `y` 均指向 8 个连续的 float32 元素。
+
+```python
+@tla.jit
+def prefix_product(x, y):
+    with tla.scope.vector():
+        src = tla.alloc((8,), tl.float32)
+        dst = tla.alloc((8,), tl.float32)
+        tla.load_gm_to_ub(tla.view(x, (8,)), src)
+        tla.vcumprod(src, dst)
+        tla.store_ub_to_gm(dst, tla.view(y, (8,)))
+```
+
+仓库测试见 [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/unittest/tla_ut/vector/buffer_ops.py#L45)。
