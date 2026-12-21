@@ -156,8 +156,8 @@
 | [~~tla.store_view~~](spec/dma.md#api-tla-store-view) | 不&#8288;需&#8288;要 | 拟写入 tensor_view 的指定分块 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-009) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
 | [~~tla.set_pad_value~~](spec/dma.md#api-tla-set-pad-value) | 不&#8288;需&#8288;要 | 拟单独设置 DMA 填充值。当前 GM→UB 接口不提供显式 padding | [已&#8288;关&#8288;闭](tracking/dma.md#dma-010) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
 | [~~tla.set_post_copy~~](spec/dma.md#api-tla-set-post-copy) | 不&#8288;需&#8288;要 | 拟设置搬运后处理 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-011) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
-| [~~tla.stride_store~~](spec/dma.md#api-tla-stride-store) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-012) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
-| [~~tla.stride_load~~](spec/dma.md#api-tla-stride-load) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-013) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
+| [tla.stride_store](spec/dma.md#api-tla-stride-store) | 待&#8288;转&#8288;测 | 按步长将 UB 的有效元素写入 GM，保留其余位置 | [待&#8288;评&#8288;审](tracking/dma.md#dma-012) | [stride.py](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/language/tla/stride.py#L131) | 刘&#8288;鹏&#8288;程 | Ricky |
+| [tla.stride_load](spec/dma.md#api-tla-stride-load) | 待&#8288;转&#8288;测 | 按步长从 GM 读入 UB，无效位置填入 other | [待&#8288;评&#8288;审](tracking/dma.md#dma-013) | [stride.py](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/language/tla/stride.py#L108) | 刘&#8288;鹏&#8288;程 | Ricky |
 
 <a name="scalar-index"></a>
 

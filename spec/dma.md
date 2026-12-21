@@ -241,18 +241,88 @@ def example(src_a, dst_a, src_b, dst_b):
 
 原始提案：`set_post_copy()`
 
+<a name="stride-access"></a>
+
+## 带步长读写的共同规则
+
+在 Ascend950 的 `tla.scope.vector()` 中、SIMD 和 SIMT VF 外调用 [stride_load](#api-tla-stride-load) 或 [stride_store](#api-tla-stride-store)。GM 端使用一维、步长为 1 的视图。UB 端使用一至三维、形状静态、偏移为 0 的行主序连续缓冲区。两端元素类型相同，可选 `float16`、`bfloat16`、`float32` 或 `int32`。
+
+对 UB 坐标 `i`，每一维都满足 `i[d] < numels[d]` 时，该位置有效。对应的 GM 下标从视图起点算起，偏移和步长均以元素计。
+
+```text
+count[d] = min(numels[d], UB.shape[d])
+k = offset + sum(i[d] * strides[d])
+```
+
+- `offset` 和 `numels` 中的值非负，`strides` 中的值为正。每个值可用整数常量或运行时 `int32`、`int64` 标量，均须能用有符号 32 位整数表示。
+- `strides` 和 `numels` 为编译期长度已知的元组或列表，按 UB 轴顺序每维各一项。任一维有效数为 0 时不访问 GM。
+- 有效的 `k` 必须落在 GM 视图及实际分配范围内，且 `offset + sum(count[d] * strides[d]) <= 2147483647`。传入运行时参数时由调用方保证这些条件。
+
 <a name="api-tla-stride-store"></a>
 
 ## tla.stride_store
 
-范围结论：不需要。保留原提案供追溯。
+`tla.stride_store(src, dst, offset, strides, numels) -> None`
 
-原始提案：`【主推｜结构化带步长访存，不暴露指针】 stride_store(src: tla.buffer, dst: tla.buffer, offset: tla.expr, strides: tuple[tla.expr, ...], numels: tuple[tla.expr, ...]) -> None stride_load(src: tla.buffer, dst: tla.buffer, offset: tla.expr, other: tla.scalar, strides: tuple[tla.expr, ...], numels: tuple[tla.expr, ...]) -> None # rank<=3；numels 是有效元素数（越界预测），非重复次数；仅 AIV 【SIMD 级｜VF 内逐寄存器写】 simd.store_with_stride(dst: tla.buffer, indices, stride: int, mask: tla.mask, val: tla.vreg) -> None # stride 必须编译期常量且为 32B 块整数倍；无 post-update 【流式推进｜用循环携带地址，不提供可变指针对象】 for addr in tla.carry(init_addr): # 下沉 scf.for iter_args buf = tla.make_tensor(addr, ...) addr = addr + step`
+将每个有效位置的 `src[i]` 写入 `dst[k]`，其余 GM 元素保持原值。编译为 `hivm.hir.stride_store`。坐标及范围见[带步长读写的共同规则](#stride-access)。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源缓冲区 | tla.buffer | UB，float16 / bfloat16 / float32 / int32 | 一至三维，静态连续，偏移为 0 | 必填 |
+| `dst` | 目标视图 | tla.buffer | GM，类型与 src 相同 | 一维，步长为 1 | 必填 |
+| `offset` | 相对 dst 起点的偏移 | 整数标量 | 0 至 2147483647 | 单位为元素 | 必填 |
+| `strides` | 沿各轴前进一步时的 GM 下标增量 | 整数标量元组或列表 | 各项为 1 至 2147483647 | 长度等于 src 的维数，写入范围互不重叠 | 必填 |
+| `numels` | 各轴有效元素数 | 整数标量元组或列表 | 各项为 0 至 2147483647 | 长度等于 src 的维数，超出部分按 src 的形状截取 | 必填 |
+
+当各轴有效数均大于 0 时，按步长从小到大排列各轴。每个 `count[d] > 1` 的轴，其步长必须大于前面各轴的跨度之和 `sum((count[j] - 1) * strides[j])`。使用运行时步长或有效数时由调用方保证。
+
+**调用示例**
+
+`x` 和 `y` 分别指向 8 个和 16 个 float32 元素。只把 `x` 的前 3 个元素写入 `y[1]`、`y[3]` 和 `y[5]`。
+
+```python
+@tla.jit
+def stride_write(x, y):
+    with tla.scope.vector():
+        tile = tla.alloc((8,), tl.float32)
+        tla.load_gm_to_ub(tla.view(x, (8,)), tile)
+        tla.stride_store(tile, tla.view(y, (16,)), 1, (2,), (3,))
+```
+
+![UB 的前三个元素写入 GM 下标 1、3、5，其余位置保留原值](images/dma/stride_store.svg)
+
+配套测试覆盖[有效范围与尾部处理](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/unittest/tla_ut/dma/stride.py#L71)。
 
 <a name="api-tla-stride-load"></a>
 
 ## tla.stride_load
 
-范围结论：不需要。保留原提案供追溯。
+`tla.stride_load(src, dst, offset, other, strides, numels) -> None`
 
-原始提案：`【主推｜结构化带步长访存，不暴露指针】 stride_store(src: tla.buffer, dst: tla.buffer, offset: tla.expr, strides: tuple[tla.expr, ...], numels: tuple[tla.expr, ...]) -> None stride_load(src: tla.buffer, dst: tla.buffer, offset: tla.expr, other: tla.scalar, strides: tuple[tla.expr, ...], numels: tuple[tla.expr, ...]) -> None # rank<=3；numels 是有效元素数（越界预测），非重复次数；仅 AIV 【SIMD 级｜VF 内逐寄存器写】 simd.store_with_stride(dst: tla.buffer, indices, stride: int, mask: tla.mask, val: tla.vreg) -> None # stride 必须编译期常量且为 32B 块整数倍；无 post-update 【流式推进｜用循环携带地址，不提供可变指针对象】 for addr in tla.carry(init_addr): # 下沉 scf.for iter_args buf = tla.make_tensor(addr, ...) addr = addr + step`
+对每个有效位置，将 `src[k]` 读入 `dst[i]`。其余 UB 位置全部写入 `other`。编译为 `hivm.hir.stride_load`。坐标及范围见[带步长读写的共同规则](#stride-access)。
+
+| 参数名 | 参数含义 | 参数类型 | 合法参数范围 | 其他约束 | 默认值 |
+| --- | --- | --- | --- | --- | --- |
+| `src` | 源视图 | tla.buffer | GM，float16 / bfloat16 / float32 / int32 | 一维，步长为 1 | 必填 |
+| `dst` | 目标缓冲区 | tla.buffer | UB，类型与 src 相同 | 一至三维，静态连续，偏移为 0 | 必填 |
+| `offset` | 相对 src 起点的偏移 | 整数标量 | 0 至 2147483647 | 单位为元素 | 必填 |
+| `other` | 无效位置的填充值 | 数值常量或运行时标量 | 常量按元素类型转换，int32 仅接受范围内的整数 | 运行时标量类型须与 src 元素一致 | 必填 |
+| `strides` | 沿各轴前进一步时的 GM 下标增量 | 整数标量元组或列表 | 各项为 1 至 2147483647 | 长度等于 dst 的维数 | 必填 |
+| `numels` | 各轴有效元素数 | 整数标量元组或列表 | 各项为 0 至 2147483647 | 长度等于 dst 的维数，超出部分按 dst 的形状截取 | 必填 |
+
+**调用示例**
+
+`x` 和 `y` 分别指向 16 个和 8 个 float32 元素。结果为 `[x[1], x[3], x[5], -7, -7, -7, -7, -7]`。
+
+```python
+@tla.jit
+def stride_read(x, y):
+    with tla.scope.vector():
+        tile = tla.alloc((8,), tl.float32)
+        tla.stride_load(tla.view(x, (16,)), tile, 1, -7, (2,), (3,))
+        tla.store_ub_to_gm(tile, tla.view(y, (8,)))
+```
+
+![从 GM 下标 1、3、5 读取三个元素，UB 其余五个位置填入 -7](images/dma/stride_load.svg)
+
+配套测试覆盖[有效范围与尾部处理](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/unittest/tla_ut/dma/stride.py#L71)。
