@@ -44,13 +44,24 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 | --- | --- |
 | pset | 固定图样统一使用 pset。旧前端 pset(64) 生成 32 个谓词元素，B64 数据向量却有 64 个；64 元素全真谓词使用 pset(32, PAT.ALL)。需直接验证谓词长度和 true/false 分布，并补充 M3 / M4 的目标语义。 |
 | vcmp / vcmps | 保留现有 EQ / LT 默认值；“修改默认”的评审未给出目标值，待确认。补浮点特殊值与无符号比较边界。 |
-| vci | 现有引用主要作为其他测试的辅助操作；需直接验证递增序列。 |
 | vcmax / vcmin | add_cmp.py 只核对 lane 0；目标绑定及未写入位置保留原值尚无对应测试。 |
 | vmin / vmuls | 已改为公共专用测试；vmin.py 的 MERGING 参考值仍为补零，需先补齐目标绑定，再验证保留目标旧值。vmuls 的 float32 用例不能覆盖 B64 常量和标量拒绝规则。 |
 | vaddc / vsubc / vaddcs / vsubcs | 保留当前长度差异：vaddc 至多 64 元素，后三者要求满 64 元素；统一限制前先确认短向量需求。 |
 | vabs / vdiv | 最小负整数的绝对值、整数除零及最小负数除以 −1 的结果需按目标确认，不新增饱和或异常承诺。 |
 | vscatter | 仅补充写入及同步责任；readonly 声明、别名和写后重读问题继续跟踪，不能凭补屏障就认定修复。 |
 | vselr / dhistv2 / chistv2 | vselr 保留现有 uint16 范围；扩展类型和三者的最终主线入口、公开测试仍需确认。 |
+
+<a name="simd-vci"></a>
+
+## vci 类型与方向
+
+[查看规格](../spec/simd.md#api-tla-simd-vci)
+
+按 ISA 第 11.1 节，VCI 支持 s8、s16、s32、f16 和 f32。手册按高位到低位列出序列，TLA 按下标从 0 到 `N - 1` 读取。设置 `reverse=True` 时，下标 0 对应偏移 `N - 1`，最后一个下标对应偏移 0。硬件对起点所在共享寄存器编号的限制由后端寄存器分配处理。
+
+AscendNPU-IR `2492ceb4` 的 [AVE 定义](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/include/bishengir/Dialect/HIVMAVE/IR/HIVMAVEOps.td#L505)还允许 i64。[直接指令转换](https://gitcode.com/Ascend/AscendNPU-IR/blob/2492ceb41fcf77b9749c0ed3be974732034225f0/bishengir/lib/Conversion/HIVMAVEToAVEIntrin/HIVMAVEToAVEIntrin.cpp#L4513)支持上述五种类型，并将 `INCREASE` 和 `DECREASE` 分别编码为 0 和 1。[TLA 实现](https://github.com/wzy1214/triton-ascend/blob/b9dbc0b64c555fec11cddc461df67b7158aaaf64/third_party/ascend/language/tla/simd.py#L3324)按这五种类型开放接口。
+
+TA `ec2d8213` 的[五种类型测试](https://github.com/wzy1214/triton-ascend/blob/b9dbc0b64c555fec11cddc461df67b7158aaaf64/third_party/ascend/unittest/tla_ut/simd/vci.py#L18) 在 Ascend950PR 上通过了 IR、编译和设备数值检查。每种类型均测试编译期和运行时起点的正序与倒序，共核对 7680 个结果。整数用例覆盖溢出回绕，浮点用例覆盖小数起点和相邻结果舍入到相同值的情况。规格示例生成一条倒序 float16 VCI，128 个结果与后续 128 个保护值都符合预期。
 
 <a name="simd-vlds"></a>
 
