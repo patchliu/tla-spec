@@ -133,9 +133,7 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 
 [查看规格](../spec/dma.md#api-tla-stride-store)
 
-原评审问题：是否纳入本轮规格并补齐实现。
-
-结论：已关闭。确认不需要此接口，退出规格范围。
+原评审已关闭，结论为无需提供该接口。本次提请重新评审。写回需要随运行时有效数跳过尾部，并保留步长之间的 GM 元素。开发版本将这些语义直接映射到 `hivm.hir.stride_store`，仅接受非重叠的写入布局。
 
 <a name="dma-013"></a>
 
@@ -143,6 +141,10 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 
 [查看规格](../spec/dma.md#api-tla-stride-load)
 
-原评审问题：是否纳入本轮规格并补齐实现。
+原评审已关闭，结论为无需提供该接口。本次提请重新评审。读取需要按各轴有效数访问 GM，并用 `other` 填满 UB 中的无效位置。开发版本直接生成 `hivm.hir.stride_load`，支持运行时步长和有效数。
 
-结论：已关闭。确认不需要此接口，退出规格范围。
+**两项的核对范围**
+
+对照 Triton-Ascend `51c5763750` 和 AscendNPU-IR `bd5852c6c` 的 `HIVMOps.td`、`HIVMOps.cpp`、`SIMTStrideLoad.cpp` 及 `SIMTStrideStore.cpp`。在 AIV 上使用 SIMT 模板，入口标记为 `mix_simd_simt`。模板使用有符号 32 位下标，传入 int64 标量也须满足同一范围。
+
+Ascend950PR 用例覆盖一维 bfloat16、二维 float32 与 float16、三维 int32，检查了零有效数、尾部填充和未写入位置。示例和测试只覆盖所列组合，正式转测状态见[接口目录](../README.md#dma-index)。

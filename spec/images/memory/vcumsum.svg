@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="446" viewBox="0 0 1120 446" role="img" aria-labelledby="title desc">
+  <title id="title">tla.vcumsum · 正向和反向累加</title>
+  <desc id="desc">第 0 维的元素为 2、3、4、5。左侧给出正向累加的结果，右侧给出反向结果。两种方向都包含当前位置。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; font-size: 26px; fill: #191919; }
+    .inverted { fill: #FFFFFF; }
+    .note { font-size: 20px; }
+    .index { font-size: 18px; }
+    .arrow { fill: none; stroke: #582877; stroke-width: 3.2; }
+    .brace { fill: none; stroke: #191919; stroke-width: 2.4; }
+  </style>
+  <rect width="1120" height="446" fill="#FFFFFF"/>
+  <text x="560" y="39">src    (axis = 0)</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="344" y="79" width="108" height="56" fill="#4B8B1B"/>
+    <rect x="452" y="79" width="108" height="56" fill="#4B8B1B"/>
+    <rect x="560" y="79" width="108" height="56" fill="#4B8B1B"/>
+    <rect x="668" y="79" width="108" height="56" fill="#4B8B1B"/>
+  </g>
+  <text x="398" y="69" class="index">0</text>
+  <text x="398" y="116" class="inverted">2</text>
+  <text x="506" y="69" class="index">1</text>
+  <text x="506" y="116" class="inverted">3</text>
+  <text x="614" y="69" class="index">2</text>
+  <text x="614" y="116" class="inverted">4</text>
+  <text x="722" y="69" class="index">3</text>
+  <text x="722" y="116" class="inverted">5</text>
+  <path class="arrow" d="M450 143 C450 180 290 177 290 195"/>
+  <path fill="#582877" d="M282 192 h16 l-8 16 Z"/>
+  <path class="arrow" d="M670 143 C670 180 830 177 830 195"/>
+  <path fill="#582877" d="M822 192 h16 l-8 16 Z"/>
+  <text x="560" y="188">dst</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="74" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="182" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="290" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="398" y="218" width="108" height="56" fill="#146889"/>
+  </g>
+  <text x="128" y="255" class="inverted">2</text>
+  <text x="236" y="255" class="inverted">5</text>
+  <text x="344" y="255" class="inverted">9</text>
+  <text x="452" y="255" class="inverted">14</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="614" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="722" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="830" y="218" width="108" height="56" fill="#146889"/>
+    <rect x="938" y="218" width="108" height="56" fill="#146889"/>
+  </g>
+  <text x="668" y="255" class="inverted">14</text>
+  <text x="776" y="255" class="inverted">12</text>
+  <text x="884" y="255" class="inverted">9</text>
+  <text x="992" y="255" class="inverted">5</text>
+  <path class="brace" d="M78 290 v12 h424 v-12 M290 302 v10"/>
+  <text x="290" y="339" class="note">reverse = False</text>
+  <path class="brace" d="M618 290 v12 h424 v-12 M830 302 v10"/>
+  <text x="830" y="339" class="note">reverse = True</text>
+  <text x="560" y="376" class="note">仅示意沿第 0 维的 4 个位置。格内为元素值，格外数字为下标。</text>
+  <text x="560" y="417">tla.vcumsum   正向和反向累加都包含当前位置，输出下标保持不变。</text>
+</svg>

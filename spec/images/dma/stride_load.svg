@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="454" viewBox="0 0 1120 454" role="img" aria-labelledby="title desc">
+  <title id="title">tla.stride_load · 按步长读取 GM，UB 的剩余位置填入 other。</title>
+  <desc id="desc">读取 x[1]、x[3]、x[5]，以 −7 填充其余 5 个位置。仅显示 GM 的前 8 个位置。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #191919; font-size: 26px; text-anchor: middle; }
+    .value { fill: #FFFFFF; }
+    .note { font-size: 20px; }
+    .index { font-size: 18px; }
+    .label { text-anchor: end; }
+  </style>
+  <rect width="1120" height="454" fill="#FFFFFF"/>
+  <text x="560" y="36">offset = 1      strides = (2,)      numels = (3,)      other = −7</text>
+  <text x="131" y="130" class="label">src (GM)</text>
+  <text x="210" y="80" class="index">0</text>
+  <rect x="155" y="90" width="110" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+  <text x="210" y="129">x[0]</text>
+  <text x="320" y="80" class="index">1</text>
+  <rect x="265" y="90" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="320" y="129" class="value">x[1]</text>
+  <text x="430" y="80" class="index">2</text>
+  <rect x="375" y="90" width="110" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+  <text x="430" y="129">x[2]</text>
+  <text x="540" y="80" class="index">3</text>
+  <rect x="485" y="90" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="540" y="129" class="value">x[3]</text>
+  <text x="650" y="80" class="index">4</text>
+  <rect x="595" y="90" width="110" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+  <text x="650" y="129">x[4]</text>
+  <text x="760" y="80" class="index">5</text>
+  <rect x="705" y="90" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="760" y="129" class="value">x[5]</text>
+  <text x="870" y="80" class="index">6</text>
+  <rect x="815" y="90" width="110" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+  <text x="870" y="129">x[6]</text>
+  <text x="980" y="80" class="index">7</text>
+  <rect x="925" y="90" width="110" height="60" fill="#EEEEEE" stroke="#191919" stroke-width="2.4"/>
+  <text x="980" y="129">x[7]</text>
+  <text x="131" y="300" class="label">dst (UB)</text>
+  <text x="210" y="346" class="index">0</text>
+  <rect x="155" y="260" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="210" y="299" class="value">x[1]</text>
+  <text x="320" y="346" class="index">1</text>
+  <rect x="265" y="260" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="320" y="299" class="value">x[3]</text>
+  <text x="430" y="346" class="index">2</text>
+  <rect x="375" y="260" width="110" height="60" fill="#4B8B1B" stroke="#191919" stroke-width="2.4"/>
+  <text x="430" y="299" class="value">x[5]</text>
+  <text x="540" y="346" class="index">3</text>
+  <rect x="485" y="260" width="110" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+  <text x="540" y="299" class="value">−7</text>
+  <text x="650" y="346" class="index">4</text>
+  <rect x="595" y="260" width="110" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+  <text x="650" y="299" class="value">−7</text>
+  <text x="760" y="346" class="index">5</text>
+  <rect x="705" y="260" width="110" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+  <text x="760" y="299" class="value">−7</text>
+  <text x="870" y="346" class="index">6</text>
+  <rect x="815" y="260" width="110" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+  <text x="870" y="299" class="value">−7</text>
+  <text x="980" y="346" class="index">7</text>
+  <rect x="925" y="260" width="110" height="60" fill="#146889" stroke="#191919" stroke-width="2.4"/>
+  <text x="980" y="299" class="value">−7</text>
+  <g fill="#582877" stroke="#582877">
+    <path d="M320 155 C320 198 210 205 210 243" fill="none" stroke-width="3.2"/>
+    <path d="M203 239 h14 l-7 14 Z"/>
+    <path d="M540 155 C540 198 320 205 320 243" fill="none" stroke-width="3.2"/>
+    <path d="M313 239 h14 l-7 14 Z"/>
+    <path d="M760 155 C760 198 430 205 430 243" fill="none" stroke-width="3.2"/>
+    <path d="M423 239 h14 l-7 14 Z"/>
+  </g>
+  <text x="849" y="205">other = −7</text>
+  <path d="M490 246 v-22 H1030 v22 M760 224 v-9" fill="none" stroke="#582877" stroke-width="2.8"/>
+  <text x="560" y="386" class="note">仅显示 GM 的前 8 个位置。格内为元素值，格外数字为下标。</text>
+  <text x="560" y="428">tla.stride_load   按步长读取 GM，UB 的剩余位置填入 other。</text>
+</svg>

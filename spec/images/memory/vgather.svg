@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="446" viewBox="0 0 1120 446" role="img" aria-labelledby="title desc">
+  <title id="title">tla.vgather · 按索引收集 UB 元素</title>
+  <desc id="desc">从含有 8 个元素的 src 读取，索引 −1 和 −8 分别选取最后和第一个元素。索引 8 和 −9 越界，保留 dst 中的 −1。</desc>
+  <style>
+    text { font-family: Arial, "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; font-size: 26px; fill: #191919; }
+    .inverted { fill: #FFFFFF; }
+    .note { font-size: 20px; }
+    .index { font-size: 18px; }
+    .arrow { fill: none; stroke: #582877; stroke-width: 3.2; }
+    .brace { fill: none; stroke: #191919; stroke-width: 2.4; }
+  </style>
+  <rect width="1120" height="446" fill="#FFFFFF"/>
+  <text x="292" y="39">src</text>
+  <text x="828" y="39">indices</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="52" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="112" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="172" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="232" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="292" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="352" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="412" y="79" width="60" height="56" fill="#4B8B1B"/>
+    <rect x="472" y="79" width="60" height="56" fill="#4B8B1B"/>
+  </g>
+  <text x="82" y="69" class="index">0</text>
+  <text x="82" y="116" class="inverted">10</text>
+  <text x="142" y="69" class="index">1</text>
+  <text x="142" y="116" class="inverted">20</text>
+  <text x="202" y="69" class="index">2</text>
+  <text x="202" y="116" class="inverted">30</text>
+  <text x="262" y="69" class="index">3</text>
+  <text x="262" y="116" class="inverted">40</text>
+  <text x="322" y="69" class="index">4</text>
+  <text x="322" y="116" class="inverted">50</text>
+  <text x="382" y="69" class="index">5</text>
+  <text x="382" y="116" class="inverted">60</text>
+  <text x="442" y="69" class="index">6</text>
+  <text x="442" y="116" class="inverted">70</text>
+  <text x="502" y="69" class="index">7</text>
+  <text x="502" y="116" class="inverted">80</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="588" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="648" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="708" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="768" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="828" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="888" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="948" y="79" width="60" height="56" fill="#146889"/>
+    <rect x="1008" y="79" width="60" height="56" fill="#146889"/>
+  </g>
+  <text x="618" y="69" class="index">0</text>
+  <text x="618" y="116" class="inverted">1</text>
+  <text x="678" y="69" class="index">1</text>
+  <text x="678" y="116" class="inverted">−1</text>
+  <text x="738" y="69" class="index">2</text>
+  <text x="738" y="116" class="inverted">8</text>
+  <text x="798" y="69" class="index">3</text>
+  <text x="798" y="116" class="inverted">−9</text>
+  <text x="858" y="69" class="index">4</text>
+  <text x="858" y="116" class="inverted">0</text>
+  <text x="918" y="69" class="index">5</text>
+  <text x="918" y="116" class="inverted">6</text>
+  <text x="978" y="69" class="index">6</text>
+  <text x="978" y="116" class="inverted">−8</text>
+  <text x="1038" y="69" class="index">7</text>
+  <text x="1038" y="116" class="inverted">1</text>
+  <path class="arrow" d="M292 143 C292 180 400 177 400 195"/>
+  <path fill="#582877" d="M392 192 h16 l-8 16 Z"/>
+  <path class="arrow" d="M828 143 C828 180 720 177 720 195"/>
+  <path fill="#582877" d="M712 192 h16 l-8 16 Z"/>
+  <text x="560" y="188">dst</text>
+  <g stroke="#191919" stroke-width="2.4">
+    <rect x="160" y="218" width="100" height="56" fill="#4B8B1B"/>
+    <rect x="260" y="218" width="100" height="56" fill="#4B8B1B"/>
+    <rect x="360" y="218" width="100" height="56" fill="#EEEEEE"/>
+    <rect x="460" y="218" width="100" height="56" fill="#EEEEEE"/>
+    <rect x="560" y="218" width="100" height="56" fill="#4B8B1B"/>
+    <rect x="660" y="218" width="100" height="56" fill="#4B8B1B"/>
+    <rect x="760" y="218" width="100" height="56" fill="#4B8B1B"/>
+    <rect x="860" y="218" width="100" height="56" fill="#4B8B1B"/>
+  </g>
+  <text x="210" y="255" class="inverted">20</text>
+  <text x="310" y="255" class="inverted">80</text>
+  <text x="410" y="255">−1</text>
+  <text x="510" y="255">−1</text>
+  <text x="610" y="255" class="inverted">10</text>
+  <text x="710" y="255" class="inverted">70</text>
+  <text x="810" y="255" class="inverted">10</text>
+  <text x="910" y="255" class="inverted">20</text>
+  <path class="brace" d="M365 290 v12 h190 v-12 M460 302 v10"/>
+  <text x="460" y="339" class="note">两处越界，保留预填的 −1</text>
+  <text x="560" y="376" class="note">格内为元素值，格外数字为下标。负索引只加一次源长度 8。</text>
+  <text x="560" y="417">tla.vgather   按 indices 选取 src 中的元素，越界位置保持不变。</text>
+</svg>

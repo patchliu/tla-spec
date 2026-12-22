@@ -156,8 +156,8 @@
 | [~~tla.store_view~~](spec/dma.md#api-tla-store-view) | 不&#8288;需&#8288;要 | 拟写入 tensor_view 的指定分块 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-009) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
 | [~~tla.set_pad_value~~](spec/dma.md#api-tla-set-pad-value) | 不&#8288;需&#8288;要 | 拟单独设置 DMA 填充值。当前 GM→UB 接口不提供显式 padding | [已&#8288;关&#8288;闭](tracking/dma.md#dma-010) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
 | [~~tla.set_post_copy~~](spec/dma.md#api-tla-set-post-copy) | 不&#8288;需&#8288;要 | 拟设置搬运后处理 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-011) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
-| [~~tla.stride_store~~](spec/dma.md#api-tla-stride-store) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-012) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
-| [~~tla.stride_load~~](spec/dma.md#api-tla-stride-load) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-013) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
+| [tla.stride_store](spec/dma.md#api-tla-stride-store) | 待&#8288;转&#8288;测 | 按步长将 UB 的有效元素写入 GM，保留其余位置 | [待&#8288;评&#8288;审](tracking/dma.md#dma-012) | [stride.py](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/language/tla/stride.py#L131) | 刘&#8288;鹏&#8288;程 | Ricky |
+| [tla.stride_load](spec/dma.md#api-tla-stride-load) | 待&#8288;转&#8288;测 | 按步长从 GM 读入 UB，无效位置填入 other | [待&#8288;评&#8288;审](tracking/dma.md#dma-013) | [stride.py](https://github.com/wzy1214/triton-ascend/blob/13d506f35a598b5522a1b9c71ca0f07b28e53db9/third_party/ascend/language/tla/stride.py#L108) | 刘&#8288;鹏&#8288;程 | Ricky |
 
 <a name="scalar-index"></a>
 
@@ -191,6 +191,9 @@
 | [tla.view](spec/memory.md#api-tla-view) | 待&#8288;转&#8288;测 | 从 GM 指针构造共享底层存储的视图，保留指针来源 | [1&nbsp;项&#8288;待&#8288;决](tracking/memory.md#memory-004) | [签&#8288;名&#8288;待&#8288;更&#8288;新](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/view.py#L130) | 刘&#8288;鹏&#8288;程 | 刘&#8288;鹏&#8288;程 |
 | [tla.subview](spec/memory.md#api-tla-subview) | 待&#8288;转&#8288;测 | 在已有缓冲区上构造同秩子视图 | [1&nbsp;项&#8288;待&#8288;决](tracking/memory.md#memory-004) | [view.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/view.py#L105) | 刘&#8288;鹏&#8288;程 | 刘&#8288;鹏&#8288;程 |
 | [tla.fill](spec/memory.md#api-tla-fill) | 待&#8288;转&#8288;测 | 将同一个标量写入 UB 缓冲区的各元素 | [待&#8288;转&#8288;测](tracking/memory.md#memory-005) | [fill.py](https://github.com/triton-lang/triton-ascend/blob/33819a5b6a9bb503e46da2a6e5962f0cd0c44393/third_party/ascend/language/tla/fill.py#L94) | 刘&#8288;鹏&#8288;程 | Ricky |
+| [tla.vgather](spec/memory.md#api-tla-vgather) | 待&#8288;转&#8288;测 | 按逐元素索引在 UB 内收集数据，越界位置保留原值 | [待&#8288;评&#8288;审](tracking/memory.md#memory-006) | [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/language/tla/buffer_ops.py#L65) | — | — |
+| [tla.vcumsum](spec/memory.md#api-tla-vcumsum) | 待&#8288;转&#8288;测 | 在 UB 内正向或反向累加，可选补偿求和 | [待&#8288;评&#8288;审](tracking/memory.md#memory-007) | [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/language/tla/buffer_ops.py#L87) | — | — |
+| [tla.vcumprod](spec/memory.md#api-tla-vcumprod) | 待&#8288;转&#8288;测 | 在 UB 内正向或反向累乘 | [待&#8288;评&#8288;审](tracking/memory.md#memory-007) | [buffer_ops.py](https://github.com/wzy1214/triton-ascend/blob/d7fbc63c0dfd0446d437f39a4ed6765b070aeab5/third_party/ascend/language/tla/buffer_ops.py#L108) | — | — |
 
 <a name="sync-index"></a>
 
