@@ -2,7 +2,7 @@
 
 > 规格草案 · 评审中
 
-[Cube](#cube-index) · [SIMD](#simd-index) · [SIMT](#simt-index) · [DFX](#dfx-index) · [DMA](#dma-index) · [标量](#scalar-index) · [内存](#memory-index) · [同步](#sync-index) · [调度](#schedule-index) · [语言](#language-index) · [数据类型](#dtype-index) · [主机接口](#host-index)
+[Cube](#cube-index) · [SIMD](#simd-index) · [SIMT](#simt-index) · [Libdevice](#libdevice-index) · [DFX](#dfx-index) · [DMA](#dma-index) · [标量](#scalar-index) · [内存](#memory-index) · [同步](#sync-index) · [调度](#schedule-index) · [语言](#language-index) · [数据类型](#dtype-index) · [主机接口](#host-index)
 
 本仓按接口组维护 TLA 规格草案。点击接口名查看参数与行为，点击评审查看待决问题，点击源码查看 triton-ascend 的实现。
 
@@ -31,6 +31,18 @@
 | [tla.scope.cube](spec/cube.md#api-tla-scope-cube) | 待&#8288;转&#8288;测 | 在 Cube 核执行域中构建编译期区域。以无参数 with 区域形式使用。跨核数据交接须显式同步 | 未&#8288;登&#8288;记 | [scope.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/scope.py#L94) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
 | [tla.cube.mmad](spec/cube.md#api-tla-cube-mmad) | 待&#8288;转&#8288;测 | 使用 L1 矩阵执行矩阵乘累加并更新 L0C | 未&#8288;登&#8288;记 | [cube.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/cube.py#L115) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
 | [tla.set_ctrl](spec/cube.md#api-tla-set-ctrl) | 不&#8288;转&#8288;测 | 设置或清除一个硬件 CTRL bit | 未&#8288;登&#8288;记 | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L880) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
+
+<a name="libdevice-index"></a>
+
+## Libdevice
+
+| 接口 | 状态 | 用途 | 评审 | 源码 | 设计 | 实现 |
+| --- | :---: | --- | :---: | :---: | :---: | :---: |
+| [tla.libdevice.sin](spec/libdevice.md#api-tla-libdevice-sin) | 待&#8288;转&#8288;测 | 计算一维或二维 FP32 正弦，使用调用者提供的查找表 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L109) | — | — |
+| [tla.libdevice.cos](spec/libdevice.md#api-tla-libdevice-cos) | 待&#8288;转&#8288;测 | 计算一维或二维 FP32 余弦，使用调用者提供的查找表 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L88) | — | — |
+| [tla.libdevice.sincos](spec/libdevice.md#api-tla-libdevice-sincos) | 待&#8288;转&#8288;测 | 一次调用分别写入一维或二维 FP32 正弦与余弦 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L130) | — | — |
+| [tla.libdevice.tanh](spec/libdevice.md#api-tla-libdevice-tanh) | 待&#8288;转&#8288;测 | 计算 FP32 双曲正切，可选择高精度库实现 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/d0054d9d344089dd0423d41bc47a516e5073a842/third_party/ascend/language/tla/libdevice.py#L142) | — | — |
+| [tla.libdevice.rint](spec/libdevice.md#api-tla-libdevice-rint) | 待&#8288;转&#8288;测 | 将 FP32 舍入到最近偶数规则的整数值，结果仍为 FP32 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/d0054d9d344089dd0423d41bc47a516e5073a842/third_party/ascend/language/tla/libdevice.py#L171) | — | — |
 
 <a name="simd-index"></a>
 
