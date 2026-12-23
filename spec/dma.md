@@ -19,6 +19,9 @@
 | `params` | 搬运配置 | tla.LoadGM2L1Params / None | 下列字段 | None 使用默认配置。 | None |
 | `params.l2_cache_ctrl` | MTE2 缓存模式 | 编译期 int 或 None | 目标支持的原生模式，包括 `0` 至 `4` | `None` 省略属性，后端使用 mode `0`；显式模式原样传递。 | None |
 | `params.mode` | 搬运模式 | tla.LoadGM2L1Mode | `ENABLE_ND2NZ` | 当前仅支持 ND→NZ。 | `ENABLE_ND2NZ` |
+| `params.init_out_buffer` | 初始化目标存储 | 编译期 bool | `True` / `False` | 为 True 时必须同时提供 pad_value。 | `False` |
+| `params.pad_value` | 初始化填充值 | int / float / 标量 tl.tensor / None | 可转换为 dst.dtype 的标量 | 与 init_out_buffer=True 配套；不是对源矩阵作数值转换。 | `None` |
+| `params.init_condition` | 初始化条件 | bool / 标量 tl.tensor / None | 布尔标量 | 仅在初始化启用时可提供；只控制填充，不控制搬运。None 表示无条件初始化。 | `None` |
 
 **约束**
 
@@ -26,7 +29,8 @@
 - 分块：基本块为 `(16,C)`；例如 float16 的 C=16，float32 的 C=8。类型不同时不能直接沿用相同的分块形状。
 - 容量：目标总字节数 `M × N × sizeof(dtype)` 不得超过实际分配及可用 L1 空间；维度上限不代表最大矩阵可整体放入 L1。
 - 地址：源偏移、行间距与目标分块须描述同一逻辑矩阵，访问不得越界。
-- 转换：当前唯一支持的搬运模式为 ND→NZ。不改变元素类型，不提供反向转换、其他重排格式或非对齐尾块填充。
+- 转换：当前唯一支持的搬运模式为 ND→NZ。不改变元素类型，不提供反向转换或其他重排格式。初始化参数保留原生 ND2NZ 的尾块填充语义，不取消目标硬件的搬运限制。
+- 初始化：后端沿目的视图寻找应填充的存储；普通 allocation、带标记页面和活动 pipeline slot 的选择沿用原生 HIVM 规则。不能把仅清零实际复制矩形或所有流水槽当作等价实现。条件为 False 时仍执行搬运，未覆盖区域保持原值。
 - 同步：装载完成后才能由矩阵运算读取；复用 L1 缓冲区前须保证先前消费者完成。
 
 ![GM 中逐行存放的 ND 矩阵搬入 L1 后转为 NZ](images/dma/load_gm_to_l1.svg)
@@ -60,12 +64,20 @@ def example(src, dst):
 | --- | --- | --- | --- | --- | --- |
 | `src` | 待搬运的源缓冲区 | tla.buffer | 地址空间：GM<br>数据类型：与 dst 相同（不含 `float64`） | 源地址需要按照对应数据类型所占字节数对齐，与 dst 的 rank、逻辑 shape 相同。 | 必填 |
 | `dst` | 接收数据的目标缓冲区 | tla.buffer | 地址空间：UB<br>数据类型：与 src 相同 | 目的地址需要32字节对齐。 | 必填 |
-| `params` | L2 缓存配置 | tla.LoadGM2UBParams 或 None | None / tla.LoadGM2UBParams 实例 | None 等价于默认配置。 | None |
-| `params.l2_cache_ctrl` | GM→UB 的 L2 缓存策略 | tla.L2CachePolicy | `NORMAL_FV` 表示普通模式优先淘汰<br>`NORMAL_LV` 表示普通模式、优先保留 | 无 | `None`（使用 `NORMAL_FV`） |
+| `params` | 缓存、padding 和初始化配置 | tla.LoadGM2UBParams 或 None | None / tla.LoadGM2UBParams 实例 | None 等价于默认配置。 | None |
+| `params.l2_cache_ctrl` | GM→UB 的 L2 缓存策略 | tla.LoadL2CachePolicy / None | NORMAL_FV / NORMAL_LV / NORMAL_PERSISTENT / NOTALLOC_KEEP / NOTALLOC_CLEAN / NOTALLOC_DROP | 传入枚举，不能使用 StoreL2CachePolicy 或裸整数；目标是否采用该策略由后端决定。 | `None`（使用 `NORMAL_FV`） |
+| `params.pad_mode` | 原生 padding 模式 | tla.PadMode / None | `PadMode.PadValue` / None | 与 pad_value 同时提供或同时省略。 | `None` |
+| `params.pad_value` | 填充值 | int / float / 标量 tl.tensor / None | 可转换为 dst.dtype 的标量 | 用于原生 DMA padding；初始化启用时也作为初始化值。 | `None` |
+| `params.left_padding_num` | 左侧 padding 元素数 | int / 整数标量 tl.tensor / None | 非负整数 | 可在运行时计算；单位为元素，实际对齐与写入范围由原生 load 决定。 | `None` |
+| `params.right_padding_num` | 右侧 padding 元素数 | int / 整数标量 tl.tensor / None | 非负整数 | 同左侧参数；运行时范围由调用者保证。 | `None` |
+| `params.init_out_buffer` | 初始化目标存储 | 编译期 bool | `True` / `False` | True 要求 PadValue 模式和 pad_value。 | `False` |
+| `params.init_condition` | 初始化条件 | bool / 标量 tl.tensor / None | 布尔标量 | 仅在初始化启用时可提供；只控制填充，不控制搬运。 | `None` |
 
 本接口在`tla.scope.vector()`内、SIMD/SIMT VF 外区域调用。
 
 硬件可能在 UB 中写入补齐字节。
+
+初始化保留原生 HIVM 的 allocation/page/slot 选择和目的 subview 偏移；不只是填充复制区域。未显式提供初始化时保持旧行为。显式 padding 不免除下述容量、别名和同步约束。参数来源及验证范围见 [DMA-014](../tracking/dma.md#dma-014)。
 
 <a name="gm-ub-capacity"></a>
 
@@ -86,7 +98,7 @@ def example(x):
     with tla.scope.vector():
         tile = tla.alloc((2, 32), tl.float32)
         dst = tla.subview(tile, offsets=(0, 0), sizes=(2, 30))
-        p: tl.constexpr = tla.LoadGM2UBParams(l2_cache_ctrl=tla.L2CachePolicy.NORMAL_LV)
+        p: tl.constexpr = tla.LoadGM2UBParams(l2_cache_ctrl=tla.LoadL2CachePolicy.NORMAL_LV)
         tla.load_gm_to_ub(tla.view(x, (2, 30)), dst, p)
 ```
 

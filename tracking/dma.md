@@ -26,7 +26,7 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 - 缓存策略范围：NORMAL_FV/NORMAL_LV 桥接 HIVM 的 EvictFirst/EvictLast，普通 1D/2D DMA 编码为 0/1；被测 scalar fallback 使用相同 LD_IO 序列，不表达该 DMA 策略；3D 转置 NDDMA 样本固定编码 0，NORMAL_LV 未保留。完整 L2 配置与其他路由的透传范围待确认。
 - dtype 与布局：int1 / float8e4m3fn / float8e5m2 及其他 dtype、布局组合的目标支持边界待确认。
 
-结论：公开规格及示例已刷新，移除显式 padding 和旧缓存入口，仅保留 `l2_cache_ctrl`。上述 3 项待决；固有 32B 补齐是已确认的硬件使用约束，容量、别名和同步须覆盖完整物理写入范围。
+历史结论：此前仅保留 `l2_cache_ctrl`。当前开发实现重新提供显式 padding 和初始化，缓存入口使用 `LoadL2CachePolicy`；本次更新见 [DMA-014](#dma-014)。上述执行域、目标缓存行为及 dtype/layout 边界仍待决；容量、别名和同步须覆盖完整物理写入范围。
 
 <a name="dma-003"></a>
 
@@ -115,7 +115,7 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 
 - 确认是否纳入本轮规格并补齐目标实现与可验证的签名。
 
-结论：已关闭。本轮不需要。当前 GM→UB 不提供显式 padding，不以旧版 `LoadGM2UBParams.pad_value` 作为实现依据；待补齐实现后另行评审。
+结论：独立 `tla.set_pad_value` 接口仍关闭、不需要。当前开发实现改由每次 load 的参数对象携带 pad_value，依据见 [DMA-014](#dma-014)，不恢复全局设置入口。
 
 <a name="dma-011"></a>
 
@@ -146,3 +146,21 @@ GM↔UB 依据库上已有接口，以及 2026-11-18 的 `tla-programming-api.md
 原评审问题：是否纳入本轮规格并补齐实现。
 
 结论：已关闭。确认不需要此接口，退出规格范围。
+
+
+<a name="dma-014"></a>
+
+## DMA-014 · GM→UB / GM→L1 原生初始化参数
+
+[GM→UB 规格](../spec/dma.md#api-tla-load-gm-to-ub) · [GM→L1 规格](../spec/dma.md#api-tla-load-gm-to-l1)
+
+实现依据：Triton-Ascend `1c16b465d6ab506ea4efc44e82b6a5949a9a28a8`；配套 NPUIR `e714a7e993a82e81d7b6af29a8247b980c17a16f`。提交消息已整理，代码树与重写前版本相同。
+
+- [LoadGM2UBParams](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/language/tla/dma.py#L236)：新增 PadValue、填充值、左右 padding 数和初始化条件；缓存策略使用独立的 LoadL2CachePolicy。
+- [LoadGM2L1Params](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/language/tla/dma.py#L278)：新增 init_out_buffer、pad_value、init_condition；不需要 UB fill API 去模拟 L1 初始化。
+- [Native builder](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/language/tla/cpp/tla_builder.cc)：直接保留 HIVM load/nd2nz 的初始化属性及标量操作数，默认调用仍兼容。
+- [GM→UB 用例](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/unittest/tla_ut/dma/load_store.py) 与 [ND2NZ 用例](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/unittest/tla_ut/dma/nd2nz.py)：新增 IR 和无效参数检查。只有填充受条件控制，DMA 在两条路径都执行；未提供条件时初始化无条件执行。
+
+验证边界：五份 GM→UB 完整样本已通过导出及 frontend readback；两份 FLA 样本受安装版本缺少 vcumsum 阻塞。ND2NZ 的 283 份历史样本已越过初始化导出检查，但仍存在后续算子阻塞；76 份后续可导出样本的 readback 曾因旧安装缺少 LoadGM2L1Params.init_out_buffer 停止。新配套构建已生成，统一 readback 和真卡数值检查尚未完成。不能据此宣称任意 padding、页面、流水槽或尾块组合均已在设备验证。
+
+结论：规格记录已实现的参数契约，正式转测状态不变。目标支持、runtime 边界、初始化范围、特殊浮点填充值和保护区仍需配套验证；不引入独立的全局 set_pad_value。

@@ -2,7 +2,7 @@
 
 > 规格草案 · 评审中
 
-[Cube](#cube-index) · [SIMD](#simd-index) · [SIMT](#simt-index) · [DFX](#dfx-index) · [DMA](#dma-index) · [标量](#scalar-index) · [内存](#memory-index) · [同步](#sync-index) · [调度](#schedule-index) · [语言](#language-index) · [数据类型](#dtype-index) · [主机接口](#host-index)
+[Cube](#cube-index) · [SIMD](#simd-index) · [SIMT](#simt-index) · [Libdevice](#libdevice-index) · [DFX](#dfx-index) · [DMA](#dma-index) · [标量](#scalar-index) · [内存](#memory-index) · [同步](#sync-index) · [调度](#schedule-index) · [语言](#language-index) · [数据类型](#dtype-index) · [主机接口](#host-index)
 
 本仓按接口组维护 TLA 规格草案。点击接口名查看参数与行为，点击评审查看待决问题，点击源码查看 triton-ascend 的实现。
 
@@ -31,6 +31,18 @@
 | [tla.scope.cube](spec/cube.md#api-tla-scope-cube) | 待&#8288;转&#8288;测 | 在 Cube 核执行域中构建编译期区域。以无参数 with 区域形式使用。跨核数据交接须显式同步 | 未&#8288;登&#8288;记 | [scope.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/scope.py#L94) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
 | [tla.cube.mmad](spec/cube.md#api-tla-cube-mmad) | 待&#8288;转&#8288;测 | 使用 L1 矩阵执行矩阵乘累加并更新 L0C | 未&#8288;登&#8288;记 | [cube.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/cube.py#L115) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
 | [tla.set_ctrl](spec/cube.md#api-tla-set-ctrl) | 不&#8288;转&#8288;测 | 设置或清除一个硬件 CTRL bit | 未&#8288;登&#8288;记 | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L880) | 陈&#8288;相&#8288;廷 | 姜&#8288;正 |
+
+<a name="libdevice-index"></a>
+
+## Libdevice
+
+| 接口 | 状态 | 用途 | 评审 | 源码 | 设计 | 实现 |
+| --- | :---: | --- | :---: | :---: | :---: | :---: |
+| [tla.libdevice.sin](spec/libdevice.md#api-tla-libdevice-sin) | 待&#8288;转&#8288;测 | 计算一维或二维 FP32 正弦，使用调用者提供的查找表 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L109) | — | — |
+| [tla.libdevice.cos](spec/libdevice.md#api-tla-libdevice-cos) | 待&#8288;转&#8288;测 | 计算一维或二维 FP32 余弦，使用调用者提供的查找表 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L88) | — | — |
+| [tla.libdevice.sincos](spec/libdevice.md#api-tla-libdevice-sincos) | 待&#8288;转&#8288;测 | 一次调用分别写入一维或二维 FP32 正弦与余弦 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/5670eefeb7cad2c379dec09037f6fb667b74fd68/third_party/ascend/language/tla/libdevice.py#L130) | — | — |
+| [tla.libdevice.tanh](spec/libdevice.md#api-tla-libdevice-tanh) | 待&#8288;转&#8288;测 | 计算 FP32 双曲正切，可选择高精度库实现 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/d0054d9d344089dd0423d41bc47a516e5073a842/third_party/ascend/language/tla/libdevice.py#L142) | — | — |
+| [tla.libdevice.rint](spec/libdevice.md#api-tla-libdevice-rint) | 待&#8288;转&#8288;测 | 将 FP32 舍入到最近偶数规则的整数值，结果仍为 FP32 | [实&#8288;现&#8288;核&#8288;对](tracking/libdevice.md#libdevice-001) | [libdevice.py](https://github.com/plzttm/triton-ascend/blob/d0054d9d344089dd0423d41bc47a516e5073a842/third_party/ascend/language/tla/libdevice.py#L171) | — | — |
 
 <a name="simd-index"></a>
 
@@ -145,8 +157,8 @@
 
 | 接口 | 状态 | 用途 | 评审 | 源码 | 设计 | 实现 |
 | --- | :---: | --- | :---: | :---: | :---: | :---: |
-| [tla.load_gm_to_l1](spec/dma.md#api-tla-load-gm-to-l1) | 待&#8288;转&#8288;测 | 从 GM 加载 ND 数据到 L1 并转为 NZ | 待&#8288;转&#8288;测 | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L563) | 陈&#8288;相&#8288;廷 | 姜&#8288;正/Ricky |
-| [tla.load_gm_to_ub](spec/dma.md#api-tla-load-gm-to-ub) | 待&#8288;转&#8288;测 | 从 GM 加载数据到 UB，可指定缓存策略 | [3&nbsp;项&#8288;待&#8288;决](tracking/dma.md#dma-002) | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L499) | 宋&#8288;尧&#8288;飞 | 姜&#8288;正 |
+| [tla.load_gm_to_l1](spec/dma.md#api-tla-load-gm-to-l1) | 待&#8288;转&#8288;测 | 从 GM 加载 ND 数据到 L1 并转为 NZ，可条件初始化目标 | [实&#8288;现&#8288;核&#8288;对](tracking/dma.md#dma-014) | [dma.py](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/language/tla/dma.py#L613) | 陈&#8288;相&#8288;廷 | 姜&#8288;正/Ricky |
+| [tla.load_gm_to_ub](spec/dma.md#api-tla-load-gm-to-ub) | 待&#8288;转&#8288;测 | 从 GM 加载数据到 UB，支持缓存、padding 和条件初始化 | [3&nbsp;项&#8288;待&#8288;决](tracking/dma.md#dma-002) | [dma.py](https://github.com/plzttm/triton-ascend/blob/1c16b465d6ab506ea4efc44e82b6a5949a9a28a8/third_party/ascend/language/tla/dma.py#L518) | 宋&#8288;尧&#8288;飞 | 姜&#8288;正 |
 | [tla.store_ub_to_gm](spec/dma.md#api-tla-store-ub-to-gm) | 待&#8288;转&#8288;测 | 将 UB 数据写入 GM | [2&nbsp;项&#8288;待&#8288;决](tracking/dma.md#dma-003) | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L537) | 宋&#8288;尧&#8288;飞 | 姜&#8288;正 |
 | [tla.copy_l1_to_l0](spec/dma.md#api-tla-copy-l1-to-l0) | 待&#8288;转&#8288;测 | 从 L1 向 L0A 或 L0B 搬运矩阵分块 | [待&#8288;转&#8288;测](tracking/dma.md#dma-004) | [dma.py](https://github.com/triton-lang/triton-ascend/blob/074cf62907f815694a01e5cdc4ac78a90610ae82/third_party/ascend/language/tla/dma.py#L737) | Ricky | Ricky |
 | [~~tla.make_partition_view~~](spec/dma.md#api-tla-make-partition-view) | 不&#8288;需&#8288;要 | 拟构造逻辑分块访问描述符 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-005) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
@@ -154,7 +166,7 @@
 | [~~tla.make_gather_scatter_view~~](spec/dma.md#api-tla-make-gather-scatter-view) | 不&#8288;需&#8288;要 | 拟构造稀疏 gather/scatter 访问描述符 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-007) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
 | [~~tla.load_view~~](spec/dma.md#api-tla-load-view) | 不&#8288;需&#8288;要 | 拟从 tensor_view 加载分块 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-008) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
 | [~~tla.store_view~~](spec/dma.md#api-tla-store-view) | 不&#8288;需&#8288;要 | 拟写入 tensor_view 的指定分块 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-009) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | Ricky | Ricky |
-| [~~tla.set_pad_value~~](spec/dma.md#api-tla-set-pad-value) | 不&#8288;需&#8288;要 | 拟单独设置 DMA 填充值。当前 GM→UB 接口不提供显式 padding | [已&#8288;关&#8288;闭](tracking/dma.md#dma-010) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
+| [~~tla.set_pad_value~~](spec/dma.md#api-tla-set-pad-value) | 不&#8288;需&#8288;要 | 拟单独设置 DMA 填充值。填充值现由每次 DMA 的参数对象提供 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-010) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
 | [~~tla.set_post_copy~~](spec/dma.md#api-tla-set-post-copy) | 不&#8288;需&#8288;要 | 拟设置搬运后处理 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-011) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 陈&#8288;相&#8288;廷 | Ricky |
 | [~~tla.stride_store~~](spec/dma.md#api-tla-stride-store) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-012) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
 | [~~tla.stride_load~~](spec/dma.md#api-tla-stride-load) | 不&#8288;需&#8288;要 | 拟对缓冲区执行带步长的读写。当前可用 view/subview 表达部分切片，需按具体用法组合 | [已&#8288;关&#8288;闭](tracking/dma.md#dma-013) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 刘&#8288;鹏&#8288;程 | Ricky |
