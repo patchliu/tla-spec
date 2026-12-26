@@ -1073,7 +1073,7 @@ def example(x_ub, indices_ub):
 
 ## tla.simd.vlds
 
-签名：`tla.simd.vlds(ptr, offsets=None, *, dist=tla.simd.LOAD_DIST.NORM, elem=None)`
+签名：`tla.simd.vlds(ptr, offsets=None, *, dist=tla.simd.LOAD_DIST.NORM, elem=None, unaligned=False)`
 
 返回：tla.vector。8 / 16 / 32 / 64 位元素分别返回 256 / 128 / 64 / 64 个元素。
 
@@ -1085,8 +1085,9 @@ def example(x_ub, indices_ub):
 | `offsets` | 各维度的起始下标 | 整数常量或整数标量的序列，或 None | 个数与 buffer 秩相同，单位为元素 | 使用 buf[i, ...] 时省略；直接传 buffer 时必填。 | None |
 | `dist` | 加载分布 | 编译期 tla.simd.LOAD_DIST 枚举 | LOAD_DIST.NORM / LOAD_DIST.BRC_B8 / LOAD_DIST.BRC_B16 / LOAD_DIST.BRC_B32 / LOAD_DIST.BRC_B64 | NORM 连续加载；BRC 读取起点的一个元素并广播，后缀须与元素位宽一致。 | LOAD_DIST.NORM |
 | `elem` | 返回向量的元素类型 | 编译期 tl.dtype 或 None | 与 ptr dtype 相同 | None 使用 buffer dtype；本接口不做数值转换。 | None |
+| `unaligned` | 允许起点仅按元素大小对齐 | 编译期 bool | False / True | True 仅限 Ascend950 的 NORM，类型为 float16 / bfloat16 / float32。最内维步长须为 1，动态偏移也须保证从起点连续可读 256 字节。 | False |
 
-NORM 读取一个完整向量，起点按 32 字节对齐；BRC 只读取一个元素，起点按元素大小对齐。不接收 mask，不更新地址。按索引收集使用 [vgather](#api-tla-simd-vgather)，连续加载两个去交错结果使用 [vld2](#api-tla-simd-vld2)，按位读取谓词使用 [pld](#api-tla-simd-pld)。
+NORM 读取一个完整向量，起点默认按 32 字节对齐。BRC 只读取一个元素，起点按元素大小对齐。不接收 mask，不更新地址。按索引收集使用 [vgather](#api-tla-simd-vgather)，连续加载两个去交错结果使用 [vld2](#api-tla-simd-vld2)，按位读取谓词使用 [pld](#api-tla-simd-pld)。
 
 **调用示例**
 
@@ -1878,7 +1879,7 @@ def example(x_ub, y_ub):
 
 ## tla.simd.vsts
 
-签名：`tla.simd.vsts(ptr, offsets_or_val, val=None, *, dist=None, mask=None)`
+签名：`tla.simd.vsts(ptr, offsets_or_val, val=None, *, dist=None, mask=None, unaligned_count=None)`
 
 返回：None。
 
@@ -1890,11 +1891,13 @@ def example(x_ub, y_ub):
 | `offsets_or_val` | 省略 val 时是待写入值，提供 val 时是显式偏移 | 整数序列 / tla.vector | 偏移按元素计<br>数据类型：<br>B8：float8e4m3fn / float8e5m2 / int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 偏移元数匹配地址秩。省略 val 时第二个参数是写值。 | 必填 |
 | `val` | 待写入向量 | tla.vector / None | 数据类型：<br>B8：float8e4m3fn / float8e5m2 / int8 / uint8<br>B16：int16 / uint16 / float16 / bfloat16<br>B32：int32 / uint32 / float32<br>B64：int64 / uint64 | 使用显式 offsets 时必填；使用 buf[...] 时将写值作为第二个参数。 | None |
 | `dist` | 指令的分布模式 | 编译期 tla.simd.STORE_DIST 枚举或 None | None（STORE_DIST.NORM_B32） / STORE_DIST.NORM_B8 / STORE_DIST.NORM_B16 / STORE_DIST.NORM_B32 / STORE_DIST.NORM_B64 / STORE_DIST.ONEPT_B8 / STORE_DIST.ONEPT_B16 / STORE_DIST.ONEPT_B32 / STORE_DIST.ONEPT_B64 | 位宽后缀须与 val dtype 一致。None 固定为 NORM_B32，不按 dtype 推断。 | None |
-| `mask` | 控制各 lane 是否启用的谓词 | tla.vector / None | 数据类型：<br>B1：int1<br>元素个数：与待写入向量相同 | NORM：true 写入、false 保留目标内存；None 表示全写。ONEPT 仅使用 None。 | None |
+| `mask` | 控制各 lane 是否启用的谓词 | tla.vector / None | 数据类型：<br>B1：int1<br>元素个数：与待写入向量相同 | NORM 下 true 写入、false 保留目标内存，mask 和 unaligned_count 均为 None 时全写。ONEPT 仅使用 None。 | None |
+| `unaligned_count` | 连续写入的元素数 N | 编译期整数或 None | float16 / bfloat16 用 NORM_B16，1 ≤ N ≤ 128<br>float32 用 NORM_B32，1 ≤ N ≤ 64 | 指定 N 时仅限 Ascend950，val 须为满寄存器向量，mask 须为 None，最内维步长须为 1。 | None |
 
 | 分布 | 写入内容 | 地址要求 |
 | --- | --- | --- |
-| STORE_DIST.NORM_B8 / NORM_B16 / NORM_B32 / NORM_B64 | 从起点依次写入 val 的元素，由 mask 控制 | 起点按 32 字节对齐，目标须容纳完整向量 |
+| STORE_DIST.NORM_B8 / NORM_B16 / NORM_B32 / NORM_B64（unaligned_count=None） | 从起点依次写入 val 的元素，由 mask 控制 | 起点按 32 字节对齐，目标须容纳完整向量 |
+| STORE_DIST.NORM_B16 / NORM_B32（unaligned_count=N） | 只写 val 的前 N 个元素，其余位置保持不变 | 起点按元素大小对齐，动态偏移也须保证从起点连续可写 N 个元素 |
 | STORE_DIST.ONEPT_B8 / ONEPT_B16 / ONEPT_B32 / ONEPT_B64 | 只写 val[0]，分别写入 1 / 2 / 4 / 8 字节 | 起点按元素大小对齐 |
 
 两种调用形式为 `vsts(buf[i, ...], values)` 与 `vsts(buf, [i, ...], values)`，偏移单位均为元素。谓词按位存储使用 [pst](#api-tla-simd-pst)。
