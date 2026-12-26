@@ -62,7 +62,7 @@ mask 决定参与计算的输入；归约的结果位置始终写入，mode 控�
 
 规格先列 NORM 和 BRC；UNPK、拆通道等分布的读取范围、填充位置和 elem 类型组合待单独定义。DINTLV 的双结果使用 vld2，谓词使用 pld。B64 返回 64 元素沿用 TLA 类型约定，但所查 AVE 直接 lowering 使用 v32i64，完整读写需专项验证。新增规格不代表这些路径已通过设备验收。
 
-结论：NORM / BRC 的 dtype、对齐和 B64 矩阵待补测；未对齐加载及 elem 与 buffer 不同型暂不纳入公开规格。
+[#40](https://github.com/patchliu/tla-spec/issues/40) 补充 Ascend950 的 `vlds(unaligned=True)`，仅覆盖 float16 / bfloat16 / float32 的 NORM 整寄存器读取。NORM / BRC 的完整类型、对齐和 B64 矩阵待补测，elem 与 buffer 不同型仍不纳入公开规格。
 
 <a name="simd-dsa-migration"></a>
 
@@ -248,7 +248,7 @@ ISA 还列出了当前规格未开放的转换：VCVTFF 到 E4M3 / E5M2 只允�
 
 - 规格明确 NORM 按元素写入、mask=false 保留内存；None 固定为 NORM_B32。ONEPT 仅规定 mask=None 时写 val[0]，其他 mask 行为待确认。
 - 公开数值存储规格移除 int1；按位存储使用 pst。不能仅凭 AVE 的 I1 类型约束推断 vsts 已定义谓词密度和写入范围。
-- 本轮规定 NORM 起点按 32 字节、ONEPT 按元素大小对齐；未对齐路径、B64 的 64 元素完整存储仍须按目标回归。
+- NORM 起点默认按 32 字节对齐，ONEPT 按元素大小对齐。[#40](https://github.com/patchliu/tla-spec/issues/40) 补充 Ascend950 的 `vsts(unaligned_count=N)`，允许按元素大小对齐并只写前 N 个元素。B64 的 64 元素完整存储仍须按目标回归。
 - packing、交错、通道合并未列入本节支持范围；保留 dist × dtype × 对齐 × mask 的独立验收。scope/simd_only.py 只覆盖构建/编译，add_cmp.py 含 NORM_B32 和 ONEPT_B32 调用，不能代表完整矩阵。
 
 结论：待决。
