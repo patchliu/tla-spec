@@ -127,8 +127,9 @@
 
 | 接口 | 状态 | 用途 | 评审 | 源码 | 设计 | 实现 |
 | --- | :---: | --- | :---: | :---: | :---: | :---: |
-| [tla.scope.simt](spec/simt.md#api-tla-scope-simt) | 不&#8288;转&#8288;测 | 拟构造 SIMT VF 执行域 | [1&nbsp;项&#8288;待&#8288;决](tracking/simt.md#simt-001) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 宋&#8288;尧&#8288;飞 | 宋&#8288;尧&#8288;飞 |
-| [tla.simt.to_ptr](spec/simt.md#api-tla-simt-to-ptr) | 不&#8288;转&#8288;测 | 拟将 tla.buffer 转为 Triton pointer | [1&nbsp;项&#8288;待&#8288;决](tracking/simt.md#simt-007) | 未&#8288;找&#8288;到&#8288;实&#8288;现 | 宋&#8288;尧&#8288;飞 | 宋&#8288;尧&#8288;飞 |
+| [tla.scope.simt](spec/simt.md#api-tla-scope-simt) | 不&#8288;转&#8288;测 | 声明 Tile 级 SIMT VF，可配置 Warp 数和 Superblocking | [已&#8288;核&#8288;对](tracking/simt.md#simt-001) | [code_generator.py](https://github.com/lbqg1234/triton-ascend/blob/cb397655d652d97f35ab426e4ba3d7ef6083d4a8/third_party/ascend/language/tla/code_generator.py#L50) | 宋&#8288;尧&#8288;飞 | 宋&#8288;尧&#8288;飞 |
+| [tla.simt.to_ptr](spec/simt.md#api-tla-simt-to-ptr) | 不&#8288;转&#8288;测 | 将连续、零偏移的 UB 缓冲区转换为 Triton 指针 | [已&#8288;核&#8288;对](tracking/simt.md#simt-007) | [simt.py](https://github.com/triton-lang/triton-ascend/blob/e0fbb0b1b28101cb1bd75377831196deb1c80152/third_party/ascend/language/tla/simt.py#L12) | 宋&#8288;尧&#8288;飞 | 宋&#8288;尧&#8288;飞 |
+| [tla.simt.task_id](spec/simt.md#api-tla-simt-task-id) | 不&#8288;转&#8288;测 | 获取当前 SIMT VF 调用内的逻辑任务编号 | [已&#8288;核&#8288;对](tracking/simt.md#simt-001) | [simt.py](https://github.com/lbqg1234/triton-ascend/blob/cb397655d652d97f35ab426e4ba3d7ef6083d4a8/third_party/ascend/language/tla/simt.py#L38) | 宋&#8288;尧&#8288;飞 | 宋&#8288;尧&#8288;飞 |
 
 <a name="dfx-index"></a>
 
